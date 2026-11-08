@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore, runUnitOf } from '../store.js'
 import { normalizeProgram } from '../lib/import.js'
-import { loadLibrary, guessMuscles, MAX_GUESSED_MUSCLES, BODYWEIGHT_EQUIPMENT } from '../lib/exercises.js'
+import { loadLibrary, guessMuscles, MAX_GUESSED_MUSCLES, BODYWEIGHT_EQUIPMENT, FREE_WEIGHT_EQUIPMENT } from '../lib/exercises.js'
+import { knownLocations, untaggedCount } from '../lib/locations.js'
 import { MUSCLE_NAME } from '../lib/muscles.js'
 import { historyFor, exKey } from '../lib/progression.js'
 import { uid } from '../lib/util.js'
 import { programRuns, MAX_RUNS, toDist, fromDist, fmtDist } from '../lib/runs.js'
-import { Icon, Sheet, Stepper } from '../components/ui.jsx'
+import { Icon, Sheet, Stepper, LocationSelect } from '../components/ui.jsx'
 import { SortableList, DragHandle, moveItem } from '../components/Sortable.jsx'
 import AddExerciseSheet from '../components/AddExerciseSheet.jsx'
 import pplul from '../../examples/program.json'
@@ -47,17 +48,18 @@ function fromDraft(draft) {
   }
 }
 
-const summary = (e, unit) => [
+const summary = (e, unit, located) => [
   `${e.sets} × ${e.repMin === e.repMax ? e.repMin : `${e.repMin}–${e.repMax}`}`,
   `RIR ${e.rir}`,
   e.increment ? `+${e.increment} ${unit}` : 'reps only',
+  located && e.sharedWeights ? 'same weight anywhere' : null,
   e.muscles?.length ? e.muscles.map(m => MUSCLE_NAME[m]).join(', ') : 'no muscles'
-].join(' · ')
+].filter(Boolean).join(' · ')
 
 export default function ProgramEditor() {
   const nav = useNavigate()
   const S = useStore()
-  const { setProgram, renameHistory } = S
+  const { setProgram, renameHistory, tagSessionLocations } = S
   const [draft, setDraft] = useState(() => (S.program ? toDraft(S.program) : null))
   const [dirty, setDirty] = useState(false)
   const [lib, setLib] = useState(null)
@@ -69,6 +71,8 @@ export default function ProgramEditor() {
 
   const unit = draft?.unit || 'lb'
   const twoWeeks = draft?.days.some(d => d.week === 'B')
+  const located = !!draft?.days.some(d => d.location)
+  const locations = knownLocations(S.program, S.sessions, draft?.days.map(d => d.location) || [])
 
   const update = fn => { setDraft(d => fn(structuredClone(d))); setDirty(true) }
   const updateDay = (key, fn) => update(d => { const i = d.days.findIndex(x => x.key === key); fn(d.days[i], d, i); return d })
@@ -101,6 +105,13 @@ export default function ProgramEditor() {
     if (list.length && confirm(`Keep your logged history under the new name${list.length > 1 ? 's' : ''}?\n\n${list.map(([a, b]) => `${a} → ${b}`).join('\n')}\n\nCancel keeps the history under the old name (it stops showing for this exercise).`)) {
       renameHistory(renames)
     }
+    // Days that just got a location: their past workouts were most likely done there too.
+    const before = new Map((S.program?.days || []).map(d => [d.id, d.location]))
+    const byDay = Object.fromEntries(res.program.days.filter(d => d.location && !before.get(d.id)).map(d => [d.id, d.location]))
+    const n = untaggedCount(S.sessions, byDay)
+    if (n && confirm(`Mark ${n} past workout${n > 1 ? 's' : ''} of ${Object.keys(byDay).map(id => res.program.days.find(d => d.id === id).name).join(', ')} as done at ${[...new Set(Object.values(byDay))].join(' / ')}?\n\nWeights are tracked per location, so this carries their progression on there. Cancel leaves them without a location (they count everywhere).`)) {
+      tagSessionLocations(byDay)
+    }
     setProgram(res.program)
     nav('/settings')
   }
@@ -122,7 +133,8 @@ export default function ProgramEditor() {
     updateDay(dayKey, day => {
       day.exercises.push({
         ...DEFAULTS, key, name: pick.name, mName: pick.name, muscles: [...pick.muscles].slice(0, MAX_GUESSED_MUSCLES),
-        increment: pick.equipment && BODYWEIGHT_EQUIPMENT.has(pick.equipment) ? 0 : DEFAULTS.increment
+        increment: pick.equipment && BODYWEIGHT_EQUIPMENT.has(pick.equipment) ? 0 : DEFAULTS.increment,
+        ...(FREE_WEIGHT_EQUIPMENT.has(pick.equipment) ? { sharedWeights: true } : {})
       })
     })
     setAdding(null)
@@ -186,6 +198,8 @@ export default function ProgramEditor() {
                 {['A', 'B'].map(w => <button key={w} type="button" role="radio" aria-checked={day.week === w} className={day.week === w ? 'on' : ''} onClick={() => updateDay(day.key, x => { x.week = w })}>Week {w}</button>)}
               </div>
             )}
+            <LocationSelect className="day-loc" label={`Location for ${day.name}`} noneLabel="Location: any" value={day.location} options={locations}
+              onChange={loc => updateDay(day.key, x => { if (loc) x.location = loc; else delete x.location })} />
             {day.exercises.length ? (
               <SortableList className="ed-list" items={day.exercises} getKey={e => e.key}
                 onMove={(from, to) => updateDay(day.key, x => { x.exercises = moveItem(x.exercises, from, to) })}>
@@ -194,7 +208,7 @@ export default function ProgramEditor() {
                     <DragHandle {...exHandle(e.key, e.name)} />
                     <button className="ed-ex" onClick={() => setEditing({ day: day.key, ex: e.key })}>
                       <span className="ed-name">{e.name}</span>
-                      <span className="ed-sum">{summary(e, unit)}</span>
+                      <span className="ed-sum">{summary(e, unit, located)}</span>
                     </button>
                   </div>
                 )}
@@ -224,7 +238,7 @@ export default function ProgramEditor() {
 
       <AddExerciseSheet open={!!adding} lib={lib} onClose={() => setAdding(null)} onPick={pick => addExercise(adding, pick)} />
       {editEx && (
-        <ExerciseSheet ex={editEx} unit={unit}
+        <ExerciseSheet ex={editEx} unit={unit} located={located}
           onChange={fn => updateDay(editing.day, x => fn(x.exercises.find(e => e.key === editing.ex)))}
           onRemove={() => { updateDay(editing.day, x => { x.exercises = x.exercises.filter(e => e.key !== editing.ex) }); setEditing(null) }}
           onClose={() => setEditing(null)} />
@@ -319,7 +333,7 @@ function TemplateList({ onPick, compact }) {
   )
 }
 
-function ExerciseSheet({ ex, unit, onChange, onRemove, onClose }) {
+function ExerciseSheet({ ex, unit, located, onChange, onRemove, onClose }) {
   const set = (k, v) => onChange(e => { e[k] = v })
   const num = v => Number(v) || 0
   const renamed = ex.orig && exKey(ex.orig) !== exKey(ex.name)
@@ -339,6 +353,12 @@ function ExerciseSheet({ ex, unit, onChange, onRemove, onClose }) {
         <label>Starting weight ({unit})<Stepper label="starting weight" value={ex.startWeight} step={5} onChange={v => set('startWeight', v)} /></label>
       </div>
       <p className="small muted">Hit the top of the rep range on every set and the weight goes up by the step. Set the step to 0 to progress reps only (bodyweight moves).</p>
+      {located && (
+        <label className="toggle-row">
+          <span>Same weights at every location<br /><span className="muted small">On for barbells and dumbbells. Off for machines and cables, so each place keeps its own weights.</span></span>
+          <input type="checkbox" checked={!!ex.sharedWeights} onChange={e => onChange(x => { if (e.target.checked) x.sharedWeights = true; else delete x.sharedWeights })} />
+        </label>
+      )}
       <label className="field">
         <span>Notes</span>
         <input value={ex.notes || ''} placeholder="Optional, e.g. pause at the bottom" onChange={e => set('notes', e.target.value)} />

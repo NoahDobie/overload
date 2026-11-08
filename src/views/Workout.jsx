@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useStore, unitOf, blockOf } from '../store.js'
 import { fmtNum } from '../lib/util.js'
 import { loadLibrary } from '../lib/exercises.js'
-import { Icon } from '../components/ui.jsx'
+import { Icon, LocationSelect } from '../components/ui.jsx'
+import { knownLocations } from '../lib/locations.js'
 import SetTable from '../components/SetTable.jsx'
 import AddExerciseSheet from '../components/AddExerciseSheet.jsx'
 
@@ -55,7 +56,7 @@ function ExerciseCard({ entry, ei, ex, unit }) {
 export default function Workout() {
   const S = useStore()
   const nav = useNavigate()
-  const { finishWorkout, discardWorkout, setActiveDeload, addEntry } = S
+  const { finishWorkout, discardWorkout, setActiveDeload, setActiveLocation, addEntry } = S
   const a = S.active
   const [adding, setAdding] = useState(false)
   const [lib, setLib] = useState(null)
@@ -68,6 +69,7 @@ export default function Workout() {
   const done = live.reduce((n, e) => n + e.sets.filter(s => s.done).length, 0)
   const total = live.reduce((n, e) => n + e.sets.length, 0)
   const pos = blockOf(S)
+  const locations = knownLocations(S.program, S.sessions)
 
   const finish = () => {
     if (done === 0) { alert('Check off at least one set first.'); return }
@@ -88,6 +90,16 @@ export default function Workout() {
         <button className="btn primary" onClick={finish}>Finish</button>
       </header>
       <div className="progress"><div style={{ width: `${total ? done / total * 100 : 0}%` }} /></div>
+
+      {(locations.length > 0 || a.location) && (
+        <div className="card loc-row">
+          <span><b>Location</b><br /><span className="muted small">{a.location ? `Weights from your workouts at ${a.location}` : 'Weights from all your workouts'}</span></span>
+          <LocationSelect value={a.location} options={locations} noneLabel="Anywhere" onChange={loc => {
+            if (a.entries.some(e => e.sets.some(s => s.done)) && !confirm('Exercises you have started keep their weights. Change the rest to this location?')) return
+            setActiveLocation(loc)
+          }} />
+        </div>
+      )}
 
       {pos.enabled && (
         <label className="toggle-row card">

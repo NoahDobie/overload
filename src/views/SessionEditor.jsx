@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useStore, unitOf, sessionName } from '../store.js'
 import { exKey } from '../lib/progression.js'
-import { Icon } from '../components/ui.jsx'
+import { Icon, LocationSelect } from '../components/ui.jsx'
+import { knownLocations } from '../lib/locations.js'
 import SetTable from '../components/SetTable.jsx'
 
 // Fix a logged workout. Targets are worked out from history every time, so a corrected set
@@ -47,6 +48,7 @@ export default function SessionEditor() {
         <p className="small muted">Only ticked sets count toward progression. Changes update your next targets right away.</p>
         <div className="form-grid">
           <label className="span2">Date<input type="date" value={draft.date} required onChange={e => e.target.value && edit(d => { d.date = e.target.value })} /></label>
+          <label className="span2">Location<LocationSelect value={draft.location} options={knownLocations(S.program, S.sessions)} noneLabel="Not recorded" onChange={loc => edit(d => { d.location = loc || undefined })} /></label>
         </div>
         <label className="toggle-row">
           <span>Deload session<br /><span className="muted small">Deload sessions don't count toward progression</span></span>

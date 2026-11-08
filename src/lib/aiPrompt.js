@@ -9,7 +9,7 @@ export function programForPrompt(program) {
   return {
     ...p,
     days: p.days.map(d => ({
-      id: d.id, week: d.week, name: d.name,
+      id: d.id, week: d.week, name: d.name, ...(d.location ? { location: d.location } : {}),
       exercises: d.exercises.map(({ id, muscles, ...e }) => e)
     }))
   }
@@ -37,7 +37,7 @@ First ask me, in one short message, anything you need to know: my goals, how man
   "block": { "build": 3, "deload": 1 },
   "runs": { "enabled": true, "plan": [{ "name": "Easy", "km": 5, "notes": "Conversational pace" }] },
   "days": [
-    { "id": "A1", "week": "A", "name": "Upper 1", "exercises": [
+    { "id": "A1", "week": "A", "name": "Upper 1", "location": "Gym", "exercises": [
       { "name": "Barbell Bench Press", "sets": 3, "reps": "6-8", "rir": 2, "increment": ${inc}, "startWeight": 0, "hitsToProgress": 1, "notes": "" }
     ]}
   ]
@@ -53,6 +53,7 @@ First ask me, in one short message, anything you need to know: my goals, how man
 - Use common gym names for exercises (e.g. "Romanian Deadlift", "Lat Pulldown"). Leave muscles out: the app fills them in.
 - "block": { "build": 2–6, "deload": 1 or 2 }, or null for no planned deloads.
 - "runs": up to ${MAX_RUNS} runs a week, each with a "name" and an optional "km" and "notes". Use { "enabled": false, "plan": [] } if I don't run.
+- "location" on a day is optional: where I do that workout (e.g. "Home", "Gym"), if I train in more than one place. Machines differ between places, so the app tracks weights per location. Add "sharedWeights": true to an exercise whose weights are the same everywhere (barbell, dumbbells); leave it out for machines and cables. Drop both if I train in one place.
 - Put short coaching cues in "notes" if they help.
 ${current}`
 }

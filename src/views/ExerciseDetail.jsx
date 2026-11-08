@@ -6,6 +6,7 @@ import { dateOf, fmtDate, fmtNum, e1rm } from '../lib/util.js'
 import LineChart from '../components/LineChart.jsx'
 import { Icon, Segmented } from '../components/ui.jsx'
 import { fmtReps } from './Today.jsx'
+import { knownLocations } from '../lib/locations.js'
 
 export default function ExerciseDetail() {
   const { key } = useParams()
@@ -25,7 +26,12 @@ export default function ExerciseDetail() {
     const vol = h.sets.reduce((n, s) => n + s.w * s.r, 0)
     return { t: +dateOf(h.date), d: h.date, y: metric === 'top' ? top : metric === 'e1rm' ? Math.round(best) : vol, note: h.sets.map(s => s.r).join('/') }
   })
-  const next = ex ? targetFor(S, ex, blockOf(S).isDeload) : null
+  // Next target at each place this exercise is done (one line when weights are shared or there is only one place).
+  const places = ex && !ex.sharedWeights
+    ? knownLocations(null, [], [...(S.program?.days || []).filter(d => d.exercises.some(e => exKey(e.name) === k)).map(d => d.location), ...hist.map(h => h.location)])
+    : []
+  const nexts = !ex ? [] : (places.length > 1 ? places : [places[0] || null]).map(loc => ({ loc, t: targetFor(S, ex, blockOf(S).isDeload, loc) }))
+  const multi = nexts.length > 1
 
   return (
     <div className="page">
@@ -33,11 +39,15 @@ export default function ExerciseDetail() {
         <button className="iconbtn" aria-label="Back" onClick={() => nav(-1)}><Icon name="back" /></button>
         <h1 className="h-sm grow">{name}</h1>
       </header>
-      {next && (
+      {nexts.length > 0 && (
         <section className="card">
-          <p className="eyebrow">Next time</p>
-          <p className="target"><b>{next.weight ? `${fmtNum(next.weight)} ${unit}` : 'Bodyweight'}</b> · {fmtReps(next.reps)}{next.rir != null ? ` · RIR ${next.rir}` : ''}</p>
-          <p className="reason">{next.reason}</p>
+          {nexts.map(({ loc, t: next }) => (
+            <div key={loc || ''}>
+              <p className="eyebrow">Next time{loc ? ` · ${loc}` : ''}</p>
+              <p className="target"><b>{next.weight ? `${fmtNum(next.weight)} ${unit}` : 'Bodyweight'}</b> · {fmtReps(next.reps)}{next.rir != null ? ` · RIR ${next.rir}` : ''}</p>
+              <p className="reason">{next.reason}</p>
+            </div>
+          ))}
         </section>
       )}
       <section className="card">
@@ -47,7 +57,7 @@ export default function ExerciseDetail() {
       <ul className="list card">
         {hist.slice().reverse().map((h, i) => (
           <li key={i} className="lrow"><div className="lrow-h">
-            <span><b>{fmtDate(h.date, true)}</b>{h.deload && <span className="badge deload sm">Deload</span>}<br />
+            <span><b>{fmtDate(h.date, true)}</b>{h.deload && <span className="badge deload sm">Deload</span>}{multi && h.location ? <span className="muted small"> · {h.location}</span> : null}<br />
               <span className="muted small">{h.sets.map(s => `${fmtNum(s.w)}×${s.r}`).join('  ')}</span></span>
             <span className="muted small">e1RM {fmtNum(Math.max(...h.sets.map(s => e1rm(s.w, s.r))))}</span>
           </div></li>

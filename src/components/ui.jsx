@@ -47,6 +47,26 @@ export function Sheet({ open, onClose, title, children }) {
   )
 }
 
+/**
+ * Pick a location: one of `options`, none, or a new one typed in. Locations are plain names
+ * (see lib/locations.js).
+ */
+export function LocationSelect({ value, options, onChange, noneLabel = 'No location', label = 'Location', className = '' }) {
+  const list = value && !options.some(o => o.toLowerCase() === value.toLowerCase()) ? [value, ...options] : options
+  const pick = v => {
+    if (v !== '+new') return onChange(v || null)
+    const name = (prompt('Location name, e.g. Home or your gym') || '').trim()
+    if (name) onChange(list.find(o => o.toLowerCase() === name.toLowerCase()) || name)
+  }
+  return (
+    <select className={className} aria-label={label} value={value || ''} onChange={e => pick(e.target.value)}>
+      <option value="">{noneLabel}</option>
+      {list.map(o => <option key={o} value={o}>{o}</option>)}
+      <option value={'+new'}>New location…</option>
+    </select>
+  )
+}
+
 export function Segmented({ value, onChange, options }) {
   return (
     <div className="seg" role="radiogroup">

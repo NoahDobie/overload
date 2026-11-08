@@ -43,6 +43,9 @@ export const MAX_GUESSED_MUSCLES = 3
 
 /** Library equipment that means bodyweight: these progress by reps (Increment 0). */
 export const BODYWEIGHT_EQUIPMENT = new Set(['body weight', 'assisted', 'suspension trainer'])
+/** Equipment that weighs the same in any gym: these start with sharedWeights on (see lib/locations.js). */
+export const FREE_WEIGHT_EQUIPMENT = new Set(['barbell', 'olympic barbell', 'ez barbell', 'trap bar', 'dumbbell', 'kettlebell',
+  'body weight', 'weighted', 'weight plate', 'landmine', 'medicine ball', 'sandbag', 'band', 'resistance band', 'suspension trainer'])
 const STOP = new Set(['with', 'the', 'a', 'on', 'and', 'of', 'to', 'v'])
 const stem = w => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w)
 

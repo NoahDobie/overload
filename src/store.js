@@ -5,10 +5,10 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { uid, todayISO } from './lib/util.js'
-import { historyFor, nextTarget, exKey } from './lib/progression.js'
+import { targetAt, exKey } from './lib/progression.js'
 import { blockPosition, deloadTarget, restartThisWeek } from './lib/block.js'
 import { programRuns } from './lib/runs.js'
-import { BODYWEIGHT_EQUIPMENT, MAX_GUESSED_MUSCLES } from './lib/exercises.js'
+import { BODYWEIGHT_EQUIPMENT, FREE_WEIGHT_EQUIPMENT, MAX_GUESSED_MUSCLES } from './lib/exercises.js'
 
 const now = () => Date.now()
 
@@ -22,9 +22,9 @@ export const sessionName = (S, s) => S.program?.days.find(d => d.id === s.dayId)
 
 export const blockOf = (S, iso = todayISO()) => blockPosition(S.program?.block, S.settings?.blockStart, iso)
 
-/** Target for one exercise today, deload-adjusted when the block says so. */
-export function targetFor(S, ex, isDeload) {
-  const t = nextTarget(ex, historyFor(S.sessions, ex.name), unitOf(S))
+/** Target for one exercise today at a location, deload-adjusted when the block says so. */
+export function targetFor(S, ex, isDeload, location = null) {
+  const t = targetAt(ex, S.sessions, location, unitOf(S))
   return isDeload ? deloadTarget(ex, t, S.program?.block) : t
 }
 
@@ -100,16 +100,17 @@ export const useStore = create(persist((set, get) => ({
     set({ program: touch({ ...p, runs }) })
   },
 
-  startWorkout(dayId) {
+  startWorkout(dayId, location) {
     const S = get()
     const day = S.program?.days.find(d => d.id === dayId)
     if (!day) return
     const isDeload = blockOf(S).isDeload
+    const loc = location === undefined ? day.location || null : location || null
     set({
       active: {
-        id: uid(), dayId, date: todayISO(), startedAt: now(), deload: isDeload,
+        id: uid(), dayId, date: todayISO(), startedAt: now(), deload: isDeload, location: loc,
         entries: day.exercises.map(ex => {
-          const target = targetFor(S, ex, isDeload)
+          const target = targetFor(S, ex, isDeload, loc)
           return {
             exId: ex.id, name: ex.name, target,
             sets: target.reps.map(r => ({ w: target.weight, r, done: false }))
@@ -164,8 +165,11 @@ export const useStore = create(persist((set, get) => ({
     const bodyweight = pick.equipment && BODYWEIGHT_EQUIPMENT.has(pick.equipment)
     const ex = known
       ? { ...known }
-      : { name: pick.name, sets: 3, repMin: 8, repMax: 12, rir: 2, increment: bodyweight ? 0 : unitOf(S) === 'kg' ? 2.5 : 5, startWeight: 0, hitsToProgress: 1 }
-    const target = targetFor(S, ex, !!a.deload)
+      : {
+          name: pick.name, sets: 3, repMin: 8, repMax: 12, rir: 2, increment: bodyweight ? 0 : unitOf(S) === 'kg' ? 2.5 : 5, startWeight: 0, hitsToProgress: 1,
+          ...(FREE_WEIGHT_EQUIPMENT.has(pick.equipment) ? { sharedWeights: true } : {})
+        }
+    const target = targetFor(S, ex, !!a.deload, a.location)
     const entry = {
       exId: 'x-' + uid(), name: known?.name || pick.name, adhoc: ex,
       muscles: (known?.muscles?.length ? known.muscles : pick.muscles || []).slice(0, MAX_GUESSED_MUSCLES),
@@ -188,20 +192,25 @@ export const useStore = create(persist((set, get) => ({
     set({ active: { ...a, touchedAt: now(), entries: a.entries.filter((_, i) => i !== ei) } })
   },
 
-  setActiveDeload(deload) {
+  setActiveDeload(deload) { get().represcribe({ deload }) },
+
+  /** Do the workout in progress somewhere else: targets switch to that place's history. */
+  setActiveLocation(location) { get().represcribe({ location: location || null }) },
+
+  /** Change the deload flag or location of the workout in progress; untouched exercises are re-prescribed. */
+  represcribe(patch) {
     const S = get()
     const a = S.active
     if (!a) return
+    const next = { ...a, ...patch }
     const day = S.program?.days.find(d => d.id === a.dayId)
-    if (!day) return
-    // Re-prescribe sets that have not been touched yet.
     const entries = a.entries.map(e => {
-      const ex = day.exercises.find(x => x.id === e.exId) || e.adhoc
+      const ex = day?.exercises.find(x => x.id === e.exId) || e.adhoc
       if (!ex || e.sets.some(s => s.done)) return e
-      const target = targetFor(S, ex, deload)
+      const target = targetFor(S, ex, !!next.deload, next.location)
       return { ...e, target, sets: target.reps.map(r => ({ w: target.weight, r, done: false })) }
     })
-    set({ active: { ...a, deload, entries, touchedAt: now() } })
+    set({ active: { ...next, entries, touchedAt: now() } })
   },
 
   finishWorkout() {
@@ -211,6 +220,7 @@ export const useStore = create(persist((set, get) => ({
       id: a.id, dayId: a.dayId, date: a.date, deload: !!a.deload,
       // Kept so the log still has a name after the day is renamed away or the program cleared.
       dayName: program?.days.find(d => d.id === a.dayId)?.name || null,
+      ...(a.location ? { location: a.location } : {}),
       // Until the last ticked set, so time away from the app after it doesn't count.
       durationMin: Math.round(((a.lastSetAt > a.startedAt ? a.lastSetAt : now()) - a.startedAt) / 60000),
       entries: a.entries.filter(e => !e.skipped && e.sets.length).map(e => ({
@@ -228,10 +238,10 @@ export const useStore = create(persist((set, get) => ({
   touchWorkout() { const a = get().active; if (a) set({ active: { ...a, touchedAt: now() } }) },
 
   /** Fix a logged workout: date, deload flag and its sets. Next targets follow immediately. */
-  updateSession(id, { date, deload, entries }) {
+  updateSession(id, { date, deload, location, entries }) {
     set({
       sessions: get().sessions.map(x => (x.id !== id || x.deleted ? x : touch({
-        ...x, date, deload: !!deload,
+        ...x, date, deload: !!deload, location: location || undefined,
         entries: entries.map(e => ({ ...e, sets: e.sets.map(({ w, r, done }) => ({ w: Number(w) || 0, r: Number(r) || 0, done: !!done })) }))
       })))
     })
@@ -258,6 +268,11 @@ export const useStore = create(persist((set, get) => ({
   },
 
   deleteWeight(id) { set({ bodyweight: get().bodyweight.map(e => (e.id === id ? { id, deleted: true, updatedAt: now() } : e)) }) },
+
+  /** Record a location on past workouts of these days that have none: { dayId: location }. */
+  tagSessionLocations(byDay) {
+    set({ sessions: get().sessions.map(s => (s.deleted || s.location || !byDay[s.dayId] ? s : touch({ ...s, location: byDay[s.dayId] }))) })
+  },
 
   /** Move logged history to new exercise names: { oldName: newName }. */
   renameHistory(renames) {

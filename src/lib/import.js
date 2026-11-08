@@ -7,7 +7,7 @@ import { loadLibrary, fillMuscles } from './exercises.js'
 import { normalizeRuns, programRuns, MAX_RUNS } from './runs.js'
 import { historyFor, exKey } from './progression.js'
 
-export const SHEET_COLUMNS = ['Week', 'Day', 'DayName', 'Order', 'Exercise', 'Sets', 'Reps', 'RIR', 'Increment', 'StartWeight', 'HitsToProgress', 'Muscles', 'Notes']
+export const SHEET_COLUMNS = ['Week', 'Day', 'DayName', 'Location', 'Order', 'Exercise', 'Sets', 'Reps', 'RIR', 'Increment', 'StartWeight', 'HitsToProgress', 'SharedWeights', 'Muscles', 'Notes']
 export const SETTINGS_COLUMNS = ['Build', 'Deload', 'DeloadSets', 'DeloadWeight', 'DeloadRIR', 'DeloadRun', 'Runs']
 export const RUN_COLUMNS = ['Name', 'Km', 'Notes']
 
@@ -45,6 +45,8 @@ export function parseRepRange(v) {
   return isFinite(n) ? [n, n] : [NaN, NaN]
 }
 
+const YES = /^\s*(yes|y|true|1|x|on)\s*$/i
+
 const splitMuscles = v => (Array.isArray(v) ? v : String(v || '').split(/[,;/]/)).map(s => s.trim()).filter(Boolean)
 
 /** Validate and fill one exercise. Pushes messages onto errors / warnings. */
@@ -68,6 +70,8 @@ function normalizeExercise(e, where, errors, warnings, used) {
     hitsToProgress: num(e.hitsToProgress) ?? DEFAULTS.hitsToProgress,
     muscles: [],
     notes: e.notes ? String(e.notes) : '',
+    // Same weights at every location (free weights); otherwise progression is kept per location
+    ...(YES.test(String(e.sharedWeights ?? '')) ? { sharedWeights: true } : {}),
     // Old name(s) in a file whose exercises were renamed, so import can move the logged history
     ...(e.renamedFrom ? { renamedFrom: [].concat(e.renamedFrom).map(String).filter(Boolean) } : {})
   }
@@ -105,7 +109,8 @@ export function normalizeProgram(input) {
     const exercises = (d.exercises || []).map((e, ei) =>
       normalizeExercise(e, `Day "${d.name || id}" exercise ${ei + 1}`, errors, warnings, used)).filter(Boolean)
     if (!exercises.length) errors.push(`Day "${d.name || id}" has no exercises`)
-    return { id, week, name: String(d.name || `Day ${di + 1}`), exercises }
+    const location = String(d.location ?? '').trim()
+    return { id, week, name: String(d.name || `Day ${di + 1}`), ...(location ? { location } : {}), exercises }
   })
   const program = {
     name: String(src.name || 'My program'),
@@ -175,9 +180,10 @@ export function programFromRows(rows, settingsRow, name = 'Imported program', ru
     const day = String(r.day ?? '').trim()
     if (!day) { errors.push(`Row ${rowNo} (${r.exercise}): missing Day`); return }
     const key = week + '|' + day
-    if (!groups.has(key)) groups.set(key, { week, day, name: r.dayname || '', rows: [] })
+    if (!groups.has(key)) groups.set(key, { week, day, name: r.dayname || '', location: r.location || '', rows: [] })
     const g = groups.get(key)
     if (!g.name && r.dayname) g.name = r.dayname
+    if (!g.location && r.location) g.location = r.location
     g.rows.push({ rowNo, order: num(r.order) ?? g.rows.length + 1, r })
   })
 
@@ -191,10 +197,11 @@ export function programFromRows(rows, settingsRow, name = 'Imported program', ru
       id: g.week + slug(g.day),
       week: g.week,
       name: g.name || `${g.week}${g.day}`,
+      location: g.location,
       exercises: g.rows.sort((a, b) => a.order - b.order).map(({ r }) => ({
         name: r.exercise, sets: r.sets, reps: r.reps, repMin: r.repmin, repMax: r.repmax, rir: r.rir,
         increment: r.increment, startWeight: r.startweight, hitsToProgress: r.hitstoprogress,
-        muscles: r.muscles, notes: r.notes
+        sharedWeights: r.sharedweights, muscles: r.muscles, notes: r.notes
       }))
     }))
   }
@@ -271,10 +278,10 @@ export async function importFile(file) {
 /** The program as spreadsheet rows (for the Excel template and export). */
 export function programToRows(program) {
   return program.days.flatMap(d => d.exercises.map((e, i) => ({
-    Week: d.week, Day: d.id.slice(d.week.length) || String(i + 1), DayName: d.name, Order: i + 1,
+    Week: d.week, Day: d.id.slice(d.week.length) || String(i + 1), DayName: d.name, Location: d.location || '', Order: i + 1,
     Exercise: e.name, Sets: e.sets, Reps: e.repMin === e.repMax ? String(e.repMin) : `${e.repMin}-${e.repMax}`,
     RIR: e.rir, Increment: e.increment, StartWeight: e.startWeight,
-    HitsToProgress: e.hitsToProgress, Muscles: (e.muscles || []).join(', '), Notes: e.notes || ''
+    HitsToProgress: e.hitsToProgress, SharedWeights: e.sharedWeights ? 'yes' : '', Muscles: (e.muscles || []).join(', '), Notes: e.notes || ''
   })))
 }
 

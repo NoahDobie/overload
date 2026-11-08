@@ -9,22 +9,28 @@
 // skipped entirely: a light week says nothing about what you can lift.
 
 import { live, byDate } from './util.js'
+import { locKey } from './locations.js'
 
 export const DELOAD_FACTOR = 0.9
 export const DELOAD_AFTER = 2
 
 export const exKey = name => String(name || '').trim().toLowerCase().replace(/\s+/g, ' ')
 
-/** Completed appearances of an exercise, oldest first: [{ date, sets: [{ w, r }], deload }]. */
-export function historyFor(sessions, name, { includeDeload = false } = {}) {
+/**
+ * Completed appearances of an exercise, oldest first: [{ date, sets: [{ w, r }], deload, location }].
+ * With `location`, only sessions done there (or with no location recorded) count.
+ */
+export function historyFor(sessions, name, { includeDeload = false, location = null } = {}) {
   const key = exKey(name)
+  const here = locKey(location)
   const out = []
   for (const s of live(sessions).sort(byDate)) {
     if (s.deload && !includeDeload) continue
+    if (here && s.location && locKey(s.location) !== here) continue
     for (const e of s.entries || []) {
       if (exKey(e.name) !== key) continue
       const sets = (e.sets || []).filter(x => x.done).map(x => ({ w: Number(x.w) || 0, r: Number(x.r) || 0 }))
-      if (sets.length) out.push({ date: s.date, sets, deload: !!s.deload })
+      if (sets.length) out.push({ date: s.date, sets, deload: !!s.deload, location: s.location || null })
     }
   }
   return out
@@ -86,4 +92,24 @@ export function nextTarget(ex, history, unit = 'lb') {
     Math.min(ex.repMax, Math.max(ex.repMin, (lastReps[i] ?? ex.repMin - 1) + 1)))
   const hint = need > 1 && streak > 0 ? ` (${streak}/${need} at top)` : ''
   return { weight: w, reps, rir, kind: 'hold', reason: `Last: ${repsTxt} @ ${w}. Beat it by a rep${hint}`, last }
+}
+
+/**
+ * Target for an exercise at a location. With no history there yet, but some elsewhere, it is a
+ * fresh start at the weight last used elsewhere, flagged so the lifter checks it against this
+ * place's equipment. sharedWeights exercises (and no location) read all history.
+ */
+export function targetAt(ex, sessions, location, unit = 'lb') {
+  const at = ex.sharedWeights ? null : location
+  const hist = historyFor(sessions, ex.name, { location: at })
+  if (!at || hist.length) return nextTarget(ex, hist, unit)
+  const all = historyFor(sessions, ex.name)
+  if (!all.length) return nextTarget(ex, hist, unit)
+  const last = all[all.length - 1]
+  const w = topWeight(last)
+  const where = last.location ? ` at ${last.location}` : ''
+  return {
+    weight: w, reps: Array(ex.sets).fill(ex.repMin), rir: ex.rir, kind: 'start', last: null, elsewhere: last.location || true,
+    reason: `First time here. Last${where}: ${last.sets.map(s => s.r).join('/')} @ ${w}. Set what this equipment needs`
+  }
 }

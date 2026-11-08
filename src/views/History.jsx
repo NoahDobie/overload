@@ -16,7 +16,7 @@ function SessionRow({ s, dayName, unit }) {
       <button className="lrow-h" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span>
           <b>{dayName}</b>{s.deload && <span className="badge deload sm">Deload</span>}
-          <br /><span className="muted small">{fmtDate(s.date, true)} · {sets} sets{s.durationMin ? ` · ${s.durationMin} min` : ''}</span>
+          <br /><span className="muted small">{fmtDate(s.date, true)} · {sets} sets{s.durationMin ? ` · ${s.durationMin} min` : ''}{s.location ? ` · ${s.location}` : ''}</span>
         </span>
         <Icon name="chev" size={16} />
       </button>

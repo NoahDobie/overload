@@ -164,11 +164,11 @@ export default function Today() {
             </button>
           )}
           <section className={'card hero' + (pos.isDeload ? ' is-deload' : '')}>
-            <p className="eyebrow">{idx === next ? 'Up next' : 'Picked'}{twoWeeks ? ` · Week ${day.week}` : ''} · Day {dayNumber(days, idx)}</p>
+            <p className="eyebrow">{idx === next ? 'Up next' : 'Picked'}{twoWeeks ? ` · Week ${day.week}` : ''} · Day {dayNumber(days, idx)}{day.location ? ` · ${day.location}` : ''}</p>
             <h2 className="hero-title">{day.name}</h2>
             <ul className="preview">
               {day.exercises.map(ex => {
-                const t = targetFor(S, ex, pos.isDeload)
+                const t = targetFor(S, ex, pos.isDeload, day.location)
                 return (
                   <li key={ex.id}>
                     <span className="pv-name">{ex.name}</span>

@@ -409,3 +409,9 @@ textarea.paste:focus { border-color: var(--acc); }
 .time-in { gap: 4px; }
 .time-in input:not([type=checkbox]) { text-align: center; padding-left: 4px; padding-right: 4px; }
 .time-in span { color: var(--label-2); font-weight: 600; }
+
+/* ---------- locations ---------- */
+select.day-loc { align-self: flex-start; padding: 7px 10px; font-size: 14px; }
+.loc-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.loc-row select { max-width: 50%; }
+.form-grid label select { color: var(--label); font-weight: 400; }

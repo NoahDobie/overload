@@ -17,9 +17,19 @@ export default function AddExerciseSheet({ open, lib, onClose, onPick }) {
     const g = lib ? guessMuscles(lib, q) : null
     onPick({ name: q.trim(), muscles: g?.muscles || [], equipment: '' })
   }
+  // Enter adds what was typed: the library entry if the name matches one exactly, else as typed.
+  const submit = e => {
+    e.preventDefault()
+    const name = q.trim().toLowerCase().replace(/\s+/g, ' ')
+    if (!name) return
+    const exact = lib?.find(x => x.name.toLowerCase() === name)
+    if (exact) onPick(exact); else custom()
+  }
   return (
     <Sheet open={open} onClose={onClose} title="Add exercise">
-      <input autoFocus type="search" placeholder="Search, e.g. incline db press" value={q} onChange={e => setQ(e.target.value)} />
+      <form onSubmit={submit}>
+        <input autoFocus type="search" enterKeyHint="done" aria-label="Exercise name" placeholder="Search or type a name, e.g. incline db press" value={q} onChange={e => setQ(e.target.value)} />
+      </form>
       <div className="row gap">
         <select className="grow" aria-label="Muscle" value={muscle} onChange={e => setMuscle(e.target.value)}>
           <option value="">Any muscle</option>
@@ -33,7 +43,7 @@ export default function AddExerciseSheet({ open, lib, onClose, onPick }) {
       {q.trim() && (
         <button className="pick custom" onClick={custom}>
           <span className="pick-name"><Icon name="plus" size={16} /> Add “{q.trim()}”</span>
-          <span className="pick-sub">As your own exercise. Its muscles are matched from the name.</span>
+          <span className="pick-sub">As typed (or press Enter). Its muscles are matched from the name.</span>
         </button>
       )}
       {!lib ? <p className="empty small">Loading exercises…</p> : (
