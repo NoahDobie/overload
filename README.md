@@ -15,8 +15,8 @@ with planned deload weeks. It's a slimmed-down derivative of [openGym](https://g
   **Add exercise** adds one for this session only: it keeps its own progression by name, and the
   program doesn't change.
 - **Progression** (double progression): hit the top of the rep range on every set and the weight
-  goes up by `Increment`. Otherwise, beat last time by a rep. Two sessions in a row under the
-  range trigger a drop of 10%.
+  goes up by `Increment`. Otherwise, beat last time by one rep in total, worked across the
+  sets (5/4/4 → 5/5/4 → 5/5/5 → 6/5/5 → 6/6/5). Two sessions in a row under the range trigger a drop of 10%.
 - **Blocks**: 3 build weeks then 1 deload week by default (2:1–6:1 or off in Settings). In a deload
   week you do half the sets at the same weight with RIR +2, and planned run distances are
   cut to 70%. **Customize deload** in Settings changes the length (1–2 weeks), sets, weight, extra

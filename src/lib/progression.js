@@ -50,6 +50,20 @@ const isHit = (h, ex, w) => {
 const isMiss = (h, ex, w) => topWeight(h) === w && h.sets.every(s => s.r < ex.repMin)
 
 /**
+ * One more rep in total, working across the sets: the first set behind the best set catches up,
+ * and once they're all level the first set leads again (5/5/5 → 6/5/5 → 6/6/5 → 6/6/6 → 7/6/6).
+ * Never past `ceiling`; unchanged if every set is already there.
+ */
+const addOneRep = (reps, ceiling = Infinity) => {
+  const out = reps.slice()
+  const top = Math.max(...out)
+  const cap = Math.min(ceiling, out.every(r => r === top) ? top + 1 : top)
+  const i = out.findIndex(r => r < cap)
+  if (i >= 0) out[i]++
+  return out
+}
+
+/**
  * The next prescription for one exercise (build week).
  * Returns { weight, reps: number[], rir, kind: 'start'|'up'|'hold'|'deload'|'reps', reason, last }
  */
@@ -77,8 +91,10 @@ export function nextTarget(ex, history, unit = 'lb') {
     if (inc > 0) {
       return { weight: roundTo(w + inc, inc), reps: fill(ex.repMin), rir, kind: 'up', reason: `Hit ${repsTxt} @ ${w} → +${inc} ${unit}`, last }
     }
-    // Bodyweight / no load: keep climbing reps past the range.
-    const reps = Array.from({ length: sets }, (_, i) => (lastReps[i] ?? ex.repMax) + 1)
+    // Bodyweight / no load: keep climbing past the range, still one rep per session, evening the
+    // sets out before the first set goes up again (10/10/10 → 11/10/10 → 11/11/10 → 11/11/11 → 12/11/11).
+    const base = Array.from({ length: sets }, (_, i) => Math.max(ex.repMax, lastReps[i] ?? ex.repMax))
+    const reps = addOneRep(base)
     return { weight: w, reps, rir, kind: 'reps', reason: `Top of range (${repsTxt}): add a rep or make it harder`, last }
   }
 
@@ -88,8 +104,13 @@ export function nextTarget(ex, history, unit = 'lb') {
     return { weight: dw, reps: fill(ex.repMin), rir, kind: 'deload', reason: `Under ${ex.repMin} reps ${DELOAD_AFTER}× at ${w}: drop 10% and rebuild`, last }
   }
 
-  const reps = Array.from({ length: sets }, (_, i) =>
-    Math.min(ex.repMax, Math.max(ex.repMin, (lastReps[i] ?? ex.repMin - 1) + 1)))
+  // One rep more than last time for the whole exercise, not per set, worked across the sets:
+  // 5/4/4 → 5/5/4 → 5/5/5 → 6/5/5 → 6/6/5, up to repMax. repMin plays no part: going heavier
+  // for fewer reps is fine, you just build back up from there. A missing set is filled in with
+  // the reps of the last set done; that already asks for more, so no extra rep is added on top.
+  const fillTo = lastReps[lastReps.length - 1]
+  const base = Array.from({ length: sets }, (_, i) => Math.min(ex.repMax, lastReps[i] ?? fillTo))
+  const reps = lastReps.length < sets ? base : addOneRep(base, ex.repMax)
   const hint = need > 1 && streak > 0 ? ` (${streak}/${need} at top)` : ''
   return { weight: w, reps, rir, kind: 'hold', reason: `Last: ${repsTxt} @ ${w}. Beat it by a rep${hint}`, last }
 }

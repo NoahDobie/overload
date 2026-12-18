@@ -161,7 +161,7 @@ describe('changing a workout in progress', () => {
     const S = useStore.getState()
     expect(S.program.days[0].exercises).toHaveLength(1)
     const dips = S.sessions[1].entries.find(e => e.name === 'Dips')
-    expect(dips).toMatchObject({ muscles: ['chest', 'triceps'], sets: [{ w: 20, r: 10, done: true }, { w: 20, r: 8, done: false }, { w: 20, r: 8, done: false }] })
+    expect(dips).toMatchObject({ muscles: ['chest', 'triceps'], sets: [{ w: 20, r: 9, done: true }, { w: 20, r: 9, done: false }, { w: 20, r: 9, done: false }] })
   })
 
   it('leaves skipped and removed exercises out of the saved session', () => {
