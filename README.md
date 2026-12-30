@@ -2,14 +2,16 @@
 
 A small phone app (an installable PWA) that does one thing: it tells you what to lift today and
 what weight and reps to aim for, so you keep progressively overloading. It works with any
-split (templates for PPLUL A/B, Upper/Lower and Full body) plus an optional weekly run checklist,
+split (templates for PPLUL A/B, Upper/Lower and Full body) plus an optional weekly cardio checklist,
 with planned deload weeks. It's a slimmed-down derivative of [openGym](https://github.com/DuarteSantos8/openGym).
 
 - **Today**: shows which day of the rotation is next (it follows what you logged, not the
-  calendar), with per-exercise targets, this week's runs as a checklist, and a quick bodyweight entry.
-- **Runs** (optional, on/off in Settings → Training or Edit program): up to 7 named runs a week, each with an optional
-  planned distance in km and notes. Marking one done asks for the distance you actually ran, plus
-  optional minutes and notes. The checklist resets every Monday.
+  calendar), with per-exercise targets, this week's cardio as a checklist, and a quick bodyweight entry.
+- **Cardio** (optional, on/off in Settings → Training or Edit program): up to 7 planned sessions a
+  week, each a type (run, bike, swim, row, walk or other) with an optional planned distance and/or time
+  and notes, e.g. three runs and a spin bike. Marking one done asks what you actually did (distance,
+  time or both). The **+** on the card adds an unplanned session for the week, shown as a dashed extra.
+  The checklist resets every Monday.
 - **Routines** (optional): stretching, mobility or prehab you follow along with. Each routine has
   a weekly target (e.g. 5× a week) and shows on Today with this week's days, "3/5 this week" and a
   streak of weeks you hit it. Tap the circle to tick it off, or ▶ to follow it with the guided timer.
@@ -22,14 +24,14 @@ with planned deload weeks. It's a slimmed-down derivative of [openGym](https://g
   goes up by `Increment`. Otherwise, beat last time by one rep in total, worked across the
   sets (5/4/4 → 5/5/4 → 5/5/5 → 6/5/5 → 6/6/5). Two sessions in a row under the range trigger a drop of 10%.
 - **Blocks**: 3 build weeks then 1 deload week by default (2:1–6:1 or off in Settings). In a deload
-  week you do half the sets at the same weight with RIR +2, and planned run distances are
+  week you do half the sets at the same weight with RIR +2, and planned cardio distances and times are
   cut to 70%. **Customize deload** in Settings changes the length (1–2 weeks), sets, weight, extra
-  RIR and run distance. Deload sessions never count toward progression.
-- **History**: a lift/run heatmap with deload weeks marked, plus per-exercise charts (top set,
+  RIR and cardio distance/time. Deload sessions never count toward progression.
+- **History**: a lift/cardio heatmap with deload weeks marked, plus per-exercise charts (top set,
   estimated 1RM, volume). Any logged workout can be edited (weights, reps, ticks, date) and next
   targets follow straight away.
 - **Units**: lb or kg. Switching converts every logged and planned weight, and maps increments
-  to the matching plate step (5 lb → 2.5 kg). Runs are shown in km or miles (Settings → Data, km by default);
+  to the matching plate step (5 lb → 2.5 kg). Cardio distances are shown in km or miles (Settings → Data, km by default);
   distances are always stored in km, so switching converts nothing.
 - **Body**: a bodyweight trend with a 7-day average, and a muscle map of recent training.
 - Data is stored on the device first, and it works offline. Sync through Supabase is optional.
@@ -61,9 +63,9 @@ couldn't match.
 | A | 1 | Push A | 1 | Barbell Bench Press | 3 | 6-8 | 2 | 5 | 135 | 1 | chest, triceps | |
 
 Optional sheets: `Settings` with `Build` (0 = no blocks), `Deload` (weeks), `DeloadSets`,
-`DeloadWeight` and `DeloadRun` (percent), `DeloadRIR` (extra reps in reserve) and `Runs` (on/off), and
-`Runs` with one row per weekly run: `Name`, `Km` (optional), `Notes`. A file without run info
-keeps your current run plan. Set `Increment` to 0 for exercises where you progress by reps only. If a file has any invalid rows, none of it is
+`DeloadWeight` and `DeloadRun` (percent), `DeloadRIR` (extra reps in reserve) and `Runs` (cardio on/off), and
+`Cardio` (or `Runs`) with one row per weekly session: `Name`, `Type` (run, bike, swim, row, walk; run when blank), `Km` and `Min` (both optional), `Notes`. A file without cardio info
+keeps your current cardio plan. Set `Increment` to 0 for exercises where you progress by reps only. If a file has any invalid rows, none of it is
 imported, and you get a list of the errors by row number.
 
 Re-importing a program keeps your history. Exercises are matched by name, so their progression

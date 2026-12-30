@@ -7,7 +7,7 @@ import { knownLocations, untaggedCount } from '../lib/locations.js'
 import { MUSCLE_NAME } from '../lib/muscles.js'
 import { historyFor, exKey } from '../lib/progression.js'
 import { uid } from '../lib/util.js'
-import { programRuns, MAX_RUNS, toDist, fromDist, fmtDist } from '../lib/runs.js'
+import { programRuns, MAX_RUNS, toDist, fromDist, fmtDist, CARDIO_TYPES, typeLabel } from '../lib/runs.js'
 import { Icon, Sheet, Stepper, LocationSelect } from '../components/ui.jsx'
 import { SortableList, DragHandle, moveItem } from '../components/Sortable.jsx'
 import AddExerciseSheet from '../components/AddExerciseSheet.jsx'
@@ -260,11 +260,11 @@ function RunsEditor({ runs, unit, onChange }) {
   const [editing, setEditing] = useState(null)   // run id
   const toggle = on => onChange(r => {
     r.enabled = on
-    if (on && !r.plan.length) r.plan.push({ id: uid(), name: 'Easy', km: null, notes: '' })
+    if (on && !r.plan.length) r.plan.push({ id: uid(), name: 'Easy', type: 'run', km: null, notes: '' })
   })
   const add = () => {
     const id = uid()
-    onChange(x => { x.plan.push({ id, name: `Run ${x.plan.length + 1}`, km: null, notes: '' }) })
+    onChange(x => { x.plan.push({ id, name: `Session ${x.plan.length + 1}`, type: 'run', km: null, notes: '' }) })
     setEditing(id)
   }
   const run = runs.plan.find(r => r.id === editing)
@@ -272,7 +272,7 @@ function RunsEditor({ runs, unit, onChange }) {
   return (
     <section className="card">
       <label className="toggle-row">
-        <span><h2><Icon name="run" size={18} /> Weekly runs</h2><span className="muted small">A checklist on Today, reset every Monday</span></span>
+        <span><h2><Icon name="cardio" size={18} /> Weekly cardio</h2><span className="muted small">Runs, bike, swim… A checklist on Today, reset every Monday</span></span>
         <input type="checkbox" checked={runs.enabled} onChange={e => toggle(e.target.checked)} />
       </label>
       {runs.enabled && <>
@@ -284,26 +284,40 @@ function RunsEditor({ runs, unit, onChange }) {
                 <DragHandle {...handle(r.id, r.name || `run ${i + 1}`)} />
                 <button className="ed-ex" onClick={() => setEditing(r.id)}>
                   <span className="ed-name">{r.name}</span>
-                  <span className="ed-sum">{[r.km !== '' && r.km != null ? `${fmtDist(Number(r.km), unit)} planned` : 'No planned distance', r.notes].filter(Boolean).join(' · ')}</span>
+                  <span className="ed-sum">{[typeLabel(r.type), r.km !== '' && r.km != null ? `${fmtDist(Number(r.km), unit)} planned` : null, r.min ? `${r.min} min` : null, r.km == null && !r.min ? 'nothing planned' : null, r.notes].filter(Boolean).join(' · ')}</span>
                 </button>
               </div>
             )}
           </SortableList>
-        ) : <p className="empty small">No runs yet</p>}
+        ) : <p className="empty small">Nothing planned yet</p>}
         <div className="row gap">
-          <button className="btn primary small grow" disabled={full} onClick={add}><Icon name="plus" size={16} /> {full ? `${MAX_RUNS} runs max` : 'Run'}</button>
+          <button className="btn primary small grow" disabled={full} onClick={add}><Icon name="plus" size={16} /> {full ? `${MAX_RUNS} sessions max` : 'Session'}</button>
         </div>
-        <p className="small muted">Planned distance is optional. When you mark a run done, you enter what you actually ran.</p>
+        <p className="small muted">Planned distance and time are optional. When you mark a session done, you enter what you actually did. Extra sessions can be added on Today with +.</p>
       </>}
       {run && (
-        <Sheet open onClose={() => setEditing(null)} title="Run">
+        <Sheet open onClose={() => setEditing(null)} title="Cardio session">
           <label className="field">
             <span>Name</span>
-            <input value={run.name} placeholder="e.g. Easy, Tempo, Long" onChange={e => onChange(x => { x.plan.find(r => r.id === run.id).name = e.target.value })} />
+            <input value={run.name} placeholder="e.g. Easy, Tempo, Spin" onChange={e => onChange(x => { x.plan.find(r => r.id === run.id).name = e.target.value })} />
+          </label>
+          <label className="field">
+            <span>Type</span>
+            <select value={run.type || 'run'} onChange={e => onChange(x => { x.plan.find(r => r.id === run.id).type = e.target.value })}>
+              {CARDIO_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
           </label>
           <label className="field">
             <span>Planned distance ({unit}, optional)</span>
             <DistInput key={run.id} km={run.km} unit={unit} onChange={km => onChange(x => { x.plan.find(r => r.id === run.id).km = km })} />
+          </label>
+          <label className="field">
+            <span>Planned time (minutes, optional)</span>
+            <input inputMode="numeric" value={run.min || ''} placeholder="Leave blank for no plan" onChange={e => onChange(x => {
+              const v = Number(e.target.value.replace(/[^0-9]/g, ''))
+              const r = x.plan.find(r => r.id === run.id)
+              if (v) r.min = v; else delete r.min
+            })} />
           </label>
           <label className="field">
             <span>Notes</span>

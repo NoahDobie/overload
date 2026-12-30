@@ -22,7 +22,7 @@ export function buildPrompt(program, unit = 'lb') {
     : ''
   return `You are an experienced strength coach. Help me set up a lifting program for my workout app, Overload.
 
-First ask me, in one short message, anything you need to know: my goals, how many days a week I can train, how long a session can be, what equipment I have, my experience, any injuries, and whether I run. Wait for my answers. Then reply with the program as a single \`\`\`json code block and nothing else, so I can paste it into the app.
+First ask me, in one short message, anything you need to know: my goals, how many days a week I can train, how long a session can be, what equipment I have, my experience, any injuries, and what cardio I do (running, cycling, swimming…). Wait for my answers. Then reply with the program as a single \`\`\`json code block and nothing else, so I can paste it into the app.
 
 ## How the app works
 - The days are a rotation: after the last day it goes back to the first, whatever the calendar says.
@@ -35,7 +35,7 @@ First ask me, in one short message, anything you need to know: my goals, how man
   "name": "Upper / Lower",
   "unit": "${unit}",
   "block": { "build": 3, "deload": 1 },
-  "runs": { "enabled": true, "plan": [{ "name": "Easy", "km": 5, "notes": "Conversational pace" }] },
+  "runs": { "enabled": true, "plan": [{ "name": "Easy", "type": "run", "km": 5, "notes": "Conversational pace" }, { "name": "Spin", "type": "bike", "min": 45, "notes": "Zone 2" }] },
   "days": [
     { "id": "A1", "week": "A", "name": "Upper 1", "location": "Gym", "exercises": [
       { "name": "Barbell Bench Press", "sets": 3, "reps": "6-8", "rir": 2, "increment": ${inc}, "startWeight": 0, "hitsToProgress": 1, "notes": "" }
@@ -52,7 +52,7 @@ First ask me, in one short message, anything you need to know: my goals, how man
 - Day "id"s must be unique. Use "week": "A" for every day, unless the program alternates two different weeks: then use "A" and "B".
 - Use common gym names for exercises (e.g. "Romanian Deadlift", "Lat Pulldown"). Leave muscles out: the app fills them in.
 - "block": { "build": 2–6, "deload": 1 or 2 }, or null for no planned deloads.
-- "runs": up to ${MAX_RUNS} runs a week, each with a "name" and an optional "km" and "notes". Use { "enabled": false, "plan": [] } if I don't run.
+- "runs": my weekly cardio, up to ${MAX_RUNS} sessions, each with a "name", a "type" ("run", "bike", "swim", "row", "walk" or "other"), an optional "km" and/or "min" (planned minutes) and "notes". Use { "enabled": false, "plan": [] } if I don't do cardio.
 - "location" on a day is optional: where I do that workout (e.g. "Home", "Gym"), if I train in more than one place. Machines differ between places, so the app tracks weights per location. Add "sharedWeights": true to an exercise whose weights are the same everywhere (barbell, dumbbells); leave it out for machines and cables. Drop both if I train in one place.
 - Put short coaching cues in "notes" if they help.
 ${current}`

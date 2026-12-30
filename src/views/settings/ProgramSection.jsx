@@ -66,7 +66,7 @@ export default function ProgramSection() {
           <button className="btn grow" onClick={exportProgram}>Export .json</button>
         </div>}
         {S.program && <button className="btn ghost danger small" onClick={() => {
-          if (confirm(`Clear "${S.program.name}"? Your logged workouts, runs and bodyweight are kept, and the program can be rebuilt or imported again.${S.active ? ' The workout in progress will be discarded.' : ''}`)) clearProgram()
+          if (confirm(`Clear "${S.program.name}"? Your logged workouts, cardio and bodyweight are kept, and the program can be rebuilt or imported again.${S.active ? ' The workout in progress will be discarded.' : ''}`)) clearProgram()
         }}>Clear program</button>}
         <div className="row gap">
           <button className="btn ghost grow small" onClick={() => downloadXlsx(normalizeProgram(sample).program, 'overload-template.xlsx')}>Excel template</button>
@@ -84,7 +84,7 @@ export default function ProgramSection() {
       <details className="help">
         <summary>Spreadsheet format</summary>
         <p className="small">One row per exercise. Columns: <code>Week</code> (A/B), <code>Day</code> (1–5), <code>DayName</code>, <code>Location</code> (optional, e.g. Home or Gym), <code>Order</code>, <code>Exercise</code>, <code>Sets</code>, <code>Reps</code> (e.g. 8-10), <code>RIR</code>, <code>Increment</code>, <code>StartWeight</code>, <code>HitsToProgress</code>, <code>SharedWeights</code> (yes if the weights are the same at every location), <code>Muscles</code> (optional, comma-separated), <code>Notes</code>. Leave Muscles blank and they're filled in from the exercise library.</p>
-        <p className="small">Optional sheet named <code>Settings</code>: <code>Build</code> (build weeks, 0 = no blocks), <code>Deload</code> (weeks), <code>DeloadSets</code>, <code>DeloadWeight</code> and <code>DeloadRun</code> (percent), <code>DeloadRIR</code> (extra), <code>Runs</code> (on/off). Optional sheet named <code>Runs</code>, one row per weekly run: <code>Name</code>, <code>Km</code> (optional), <code>Notes</code>. Without them your current run plan is kept.</p>
+        <p className="small">Optional sheet named <code>Settings</code>: <code>Build</code> (build weeks, 0 = no blocks), <code>Deload</code> (weeks), <code>DeloadSets</code>, <code>DeloadWeight</code> and <code>DeloadRun</code> (percent), <code>DeloadRIR</code> (extra), <code>Runs</code> (cardio on/off). Optional sheet named <code>Cardio</code> (or <code>Runs</code>), one row per weekly session: <code>Name</code>, <code>Type</code> (run, bike, swim, row, walk; default run), <code>Km</code> and <code>Min</code> (both optional), <code>Notes</code>. Without them your current cardio plan is kept.</p>
         <p className="small">Progression: hit the top of the rep range on every set (<code>HitsToProgress</code> sessions in a row) and the weight goes up by <code>Increment</code>; otherwise beat last time by a rep. Leaving <code>Increment</code> at 0 means progress reps only.</p>
       </details>
 
@@ -103,8 +103,8 @@ export default function ProgramSection() {
             {preview.program.days.map(d => <li key={d.id}><b>{d.week} · {d.name}</b> <span className="muted small">{d.exercises.map(e => e.name).join(', ')}</span></li>)}
           </ul>
           <p className="muted small">{preview.program.runs
-            ? (preview.program.runs.enabled ? `Runs: ${preview.program.runs.plan.map(r => r.name + (r.km != null ? ` ${fmtDist(r.km, runUnitOf(S))}` : '')).join(', ')}.` : 'Runs: off.')
-            : 'No runs in this file: your current run plan is kept.'}</p>
+            ? (preview.program.runs.enabled ? `Cardio: ${preview.program.runs.plan.map(r => r.name + (r.km != null ? ` ${fmtDist(r.km, runUnitOf(S))}` : '') + (r.min ? ` ${r.min} min` : '')).join(', ')}.` : 'Cardio: off.')
+            : 'No cardio in this file: your current cardio plan is kept.'}</p>
           {renames.length > 0 && (
             <label className="toggle-row renames">
               <span><b>Move logged history to the new names</b><br />

@@ -9,7 +9,7 @@ import { historyFor, exKey } from './progression.js'
 
 export const SHEET_COLUMNS = ['Week', 'Day', 'DayName', 'Location', 'Order', 'Exercise', 'Sets', 'Reps', 'RIR', 'Increment', 'StartWeight', 'HitsToProgress', 'SharedWeights', 'Muscles', 'Notes']
 export const SETTINGS_COLUMNS = ['Build', 'Deload', 'DeloadSets', 'DeloadWeight', 'DeloadRIR', 'DeloadRun', 'Runs']
-export const RUN_COLUMNS = ['Name', 'Km', 'Notes']
+export const RUN_COLUMNS = ['Name', 'Type', 'Km', 'Min', 'Notes']
 
 const DEFAULTS = { sets: 3, rir: 2, increment: 5, startWeight: 0, hitsToProgress: 1 }
 
@@ -220,7 +220,7 @@ export function programFromRows(rows, settingsRow, name = 'Imported program', ru
     if (s.runs != null && s.runs !== '') program.runs = { enabled: ON(s.runs), plan: [] }
   }
   if (runRows) {
-    const plan = runRows.map(lc).filter(r => r.name || r.km).map(r => ({ name: r.name, km: r.km, notes: r.notes }))
+    const plan = runRows.map(lc).filter(r => r.name || r.km || r.min).map(r => ({ name: r.name, type: r.type, km: r.km, min: r.min, notes: r.notes }))
     program.runs = { enabled: settingsRow && lc(settingsRow).runs != null && lc(settingsRow).runs !== '' ? ON(lc(settingsRow).runs) : true, plan }
   }
   if (!program.days.length && !errors.length) errors.push('No exercise rows found')
@@ -266,11 +266,11 @@ export async function importFile(file) {
   const XLSX = await import('xlsx')
   // raw: keep CSV cells as text, otherwise SheetJS reads "3-5" as a date
   const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', raw: /\.csv$/i.test(file.name) })
-  const sheetName = wb.SheetNames.find(n => !/^(settings|runs)$/i.test(n)) || wb.SheetNames[0]
+  const sheetName = wb.SheetNames.find(n => !/^(settings|runs|cardio)$/i.test(n)) || wb.SheetNames[0]
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' })
   const settingsSheet = wb.SheetNames.find(n => /^settings$/i.test(n))
   const settingsRow = settingsSheet ? XLSX.utils.sheet_to_json(wb.Sheets[settingsSheet], { defval: '' })[0] : null
-  const runsSheet = wb.SheetNames.find(n => /^runs$/i.test(n))
+  const runsSheet = wb.SheetNames.find(n => /^(runs|cardio)$/i.test(n))
   const runRows = runsSheet ? XLSX.utils.sheet_to_json(wb.Sheets[runsSheet], { defval: '' }) : null
   return withMuscles(programFromRows(rows, settingsRow, name, runRows))
 }
@@ -295,7 +295,7 @@ export function settingsToRow(program) {
   }
 }
 
-export const runsToRows = program => programRuns(program).plan.map(p => ({ Name: p.name, Km: p.km ?? '', Notes: p.notes }))
+export const runsToRows = program => programRuns(program).plan.map(p => ({ Name: p.name, Type: p.type || 'run', Km: p.km ?? '', Min: p.min ?? '', Notes: p.notes }))
 
 /** Build and download an .xlsx of a program (used for the template). */
 export async function downloadXlsx(program, filename) {
@@ -303,6 +303,6 @@ export async function downloadXlsx(program, filename) {
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(programToRows(program), { header: SHEET_COLUMNS }), 'Program')
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([settingsToRow(program)], { header: SETTINGS_COLUMNS }), 'Settings')
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(runsToRows(program), { header: RUN_COLUMNS }), 'Runs')
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(runsToRows(program), { header: RUN_COLUMNS }), 'Cardio')
   XLSX.writeFile(wb, filename)
 }

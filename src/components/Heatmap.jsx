@@ -30,7 +30,7 @@ export default function Heatmap({ sessions, runs, routineLogs, block, blockStart
       const key = isoOf(day)
       const l = lift.has(key), r = ran.has(key), m = mob.has(key)
       const cls = 'hm-c' + (l && r ? ' both' : l ? ' lift' : r ? ' run' : '') + (m ? ' mob' : '') + (key === todayISO() ? ' today' : '') + (day > today ? ' future' : '')
-      cells.push(<div key={d} className={cls} title={key + (l ? ' · lifted' : '') + (r ? ' · ran' : '') + (m ? ' · routine' : '')} />)
+      cells.push(<div key={d} className={cls} title={key + (l ? ' · lifted' : '') + (r ? ' · cardio' : '') + (m ? ' · routine' : '')} />)
     }
     cols.push(<div key={wk} className={'hm-col' + (deload ? ' deload' : '')}>{cells}</div>)
   }
@@ -45,7 +45,7 @@ export default function Heatmap({ sessions, runs, routineLogs, block, blockStart
     </div>
     <div className="hm-legend">
       <span><i className="hm-c lift" /> Lift</span>
-      <span><i className="hm-c run" /> Run</span>
+      <span><i className="hm-c run" /> Cardio</span>
       <span><i className="hm-c both" /> Both</span>
       {mob.size > 0 && <span><i className="hm-c mob" /> Routine</span>}
       {block?.enabled !== false && <span><i className="hm-dl" /> Deload week</span>}

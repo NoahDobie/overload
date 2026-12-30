@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useStore, unitOf, runUnitOf, sessionName } from '../store.js'
 import { live, fmtDate, fmtNum, byDate } from '../lib/util.js'
 import { exKey } from '../lib/progression.js'
-import { runName, programRuns, fmtDist } from '../lib/runs.js'
+import { runName, programRuns, fmtDist, typeLabel } from '../lib/runs.js'
 import Heatmap from '../components/Heatmap.jsx'
 import { Icon, Segmented } from '../components/ui.jsx'
 
@@ -59,7 +59,7 @@ export default function History() {
         <Heatmap sessions={S.sessions} runs={S.runs} routineLogs={S.routineLogs} block={S.program?.block} blockStart={S.settings?.blockStart} />
       </section>
 
-      <Segmented value={tab} onChange={setTab} options={[{ value: 'lifts', label: 'Sessions' }, { value: 'ex', label: 'Exercises' }, { value: 'runs', label: 'Runs' }, ...(showRoutines ? [{ value: 'routines', label: 'Routines' }] : [])]} />
+      <Segmented value={tab} onChange={setTab} options={[{ value: 'lifts', label: 'Sessions' }, { value: 'ex', label: 'Exercises' }, { value: 'runs', label: 'Cardio' }, ...(showRoutines ? [{ value: 'routines', label: 'Routines' }] : [])]} />
 
       {tab === 'lifts' && (sessions.length
         ? <ul className="list card">{sessions.map(s => <SessionRow key={s.id} s={s} dayName={sessionName(S, s)} unit={unit} />)}</ul>
@@ -75,13 +75,13 @@ export default function History() {
         ? <ul className="list card">{runs.map(r => (
           <li key={r.id} className="lrow">
             <div className="lrow-h">
-              <span><b>{runName(r, plan)}</b><br />
-                <span className="muted small">{fmtDate(r.date, true)}{r.km != null ? ` · ${fmtDist(r.km, runUnitOf(S))}` : ''}{r.minutes != null ? ` · ${fmtNum(r.minutes)} min` : ''}{r.notes ? ` · ${r.notes}` : ''}</span></span>
-              <button className="iconbtn" aria-label="Delete run" onClick={() => { if (confirm('Delete this run?')) deleteRun(r.id) }}><Icon name="trash" size={16} /></button>
+              <span><b>{runName(r, plan)}</b>{!r.planId && <span className="badge sm">Extra</span>}<br />
+                <span className="muted small">{fmtDate(r.date, true)}{runName(r, plan) !== typeLabel(r.type) ? ` · ${typeLabel(r.type)}` : ''}{r.km != null ? ` · ${fmtDist(r.km, runUnitOf(S))}` : ''}{r.minutes != null ? ` · ${fmtNum(r.minutes)} min` : ''}{r.notes ? ` · ${r.notes}` : ''}</span></span>
+              <button className="iconbtn" aria-label="Delete cardio session" onClick={() => { if (confirm('Delete this session?')) deleteRun(r.id) }}><Icon name="trash" size={16} /></button>
             </div>
           </li>
         ))}</ul>
-        : <p className="empty">No runs logged yet.</p>)}
+        : <p className="empty">No cardio logged yet.</p>)}
 
       {tab === 'routines' && (routineLogs.length
         ? <ul className="list card">{routineLogs.map(l => (

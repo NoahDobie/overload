@@ -32,7 +32,7 @@ export default function DataSection() {
       <div className="card-h"><h2>Data</h2></div>
       <p className="small muted">Weight units</p>
       <Segmented value={unitOf(S)} onChange={changeUnit} options={[{ value: 'lb', label: 'lb' }, { value: 'kg', label: 'kg' }]} />
-      <p className="small muted">Run units</p>
+      <p className="small muted">Cardio distance units</p>
       <Segmented value={runUnitOf(S)} onChange={u => setSettings({ runUnit: u })} options={[{ value: 'km', label: 'km' }, { value: 'mi', label: 'miles' }]} />
       <div className="btn-col">
         <div className="row gap">

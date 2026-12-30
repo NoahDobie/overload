@@ -38,7 +38,7 @@ function DeloadSheet({ b, runs, onSave, onClose }) {
         {field('sets', 'Sets %', 10, 25, 100)}
         {field('weight', 'Weight %', 5, 60, 100)}
         {field('rir', 'Extra RIR', 1, 0, 4)}
-        {runs.enabled && field('run', 'Run distance %', 10, 40, 100)}
+        {runs.enabled && field('run', 'Cardio distance/time %', 10, 40, 100)}
         <div className="row gap span2">
           <button type="button" className="btn ghost" onClick={reset}>Defaults</button>
           <button className="btn primary grow">Save</button>
@@ -62,7 +62,7 @@ export default function BlockSection() {
     <section className="card">
       <div className="card-h"><h2>Training</h2></div>
       <label className="toggle-row">
-        <span>Weekly runs<br /><span className="muted small">A run checklist on Today. <Link className="link" to="/program">Edit runs</Link></span></span>
+        <span>Weekly cardio<br /><span className="muted small">A cardio checklist on Today (runs, bike, swim…). <Link className="link" to="/program">Edit plan</Link></span></span>
         <input type="checkbox" checked={runs.enabled} onChange={e => setRuns({ enabled: e.target.checked })} />
       </label>
       <label className="toggle-row">
@@ -78,7 +78,7 @@ export default function BlockSection() {
           {S.settings.blockStart && <span className="muted"> · block started {fmtDate(S.settings.blockStart)}</span>}
         </p>
         <p className="small muted">
-          Deload: {b.deload > 1 ? `${b.deload} weeks, ` : ''}{pct(ld.setsFactor)} of sets at {ld.weightFactor < 1 ? `${pct(ld.weightFactor)} weight` : 'the same weight'}, RIR +{ld.rirAdd}{runs.enabled ? `; planned runs at ${pct(b.runDeloadFactor)} distance` : ''}.
+          Deload: {b.deload > 1 ? `${b.deload} weeks, ` : ''}{pct(ld.setsFactor)} of sets at {ld.weightFactor < 1 ? `${pct(ld.weightFactor)} weight` : 'the same weight'}, RIR +{ld.rirAdd}{runs.enabled ? `; planned cardio at ${pct(b.runDeloadFactor)}` : ''}.
         </p>
         <button className="link small" onClick={() => setEditing(true)}>Customize deload</button>
         {editing && <DeloadSheet b={b} runs={runs} onSave={setBlock} onClose={() => setEditing(false)} />}

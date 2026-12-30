@@ -7,7 +7,7 @@ import { persist } from 'zustand/middleware'
 import { uid, todayISO } from './lib/util.js'
 import { targetAt, exKey } from './lib/progression.js'
 import { blockPosition, deloadTarget, restartThisWeek } from './lib/block.js'
-import { programRuns } from './lib/runs.js'
+import { programRuns, cardioType } from './lib/runs.js'
 import { BODYWEIGHT_EQUIPMENT, FREE_WEIGHT_EQUIPMENT, MAX_GUESSED_MUSCLES } from './lib/exercises.js'
 
 const now = () => Date.now()
@@ -98,7 +98,7 @@ export const useStore = create(persist((set, get) => ({
     if (!p) return
     const runs = { ...programRuns(p), ...patch }
     // Switching runs on with nothing planned starts with one easy run, as the editor does.
-    if (runs.enabled && !runs.plan.length) runs.plan = [{ id: uid(), name: 'Easy', km: null, notes: '' }]
+    if (runs.enabled && !runs.plan.length) runs.plan = [{ id: uid(), name: 'Easy', type: 'run', km: null, notes: '' }]
     set({ program: touch({ ...p, runs }) })
   },
 
@@ -255,7 +255,7 @@ export const useStore = create(persist((set, get) => ({
 
   logRun(run) {
     const runs = get().runs
-    const rec = touch({ id: run.id || uid(), date: run.date || todayISO(), planId: run.planId, name: run.name, km: run.km ?? null, minutes: run.minutes ?? null, notes: run.notes || '' })
+    const rec = touch({ id: run.id || uid(), date: run.date || todayISO(), planId: run.planId ?? null, name: run.name, type: cardioType(run.type), km: run.km ?? null, minutes: run.minutes ?? null, notes: run.notes || '' })
     set({ runs: runs.some(r => r.id === rec.id) ? runs.map(r => (r.id === rec.id ? rec : r)) : [...runs, rec] })
   },
 

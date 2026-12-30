@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { nextDayIndex, dayNumber } from './rotation.js'
-import { runsForWeek, weekStart, normalizeRuns, programRuns, runName, runTarget, keepRunIds, MAX_RUNS, toDist, fromDist, fmtDist, shortDist, shortTime } from './runs.js'
+import { runsForWeek, weekStart, normalizeRuns, programRuns, runName, runTarget, keepRunIds, MAX_RUNS, toDist, fromDist, fmtDist, shortDist, shortTime, cardioType, typeLabel } from './runs.js'
 import { avg7, weeklyChange } from './bodyweight.js'
 import { mergeDocs, syncedPart, applyReset } from './merge.js'
 import { muscleLoad, levelsOf, normalizeMuscle } from './muscles.js'
@@ -68,6 +68,37 @@ describe('runs', () => {
     expect(runName({ planId: 'x', name: 'Hill reps' })).toBe('Hill reps')
     expect(runTarget({ km: 10, notes: 'z2' }, true)).toEqual({ km: 7, notes: 'z2' })
     expect(runTarget({ km: null, notes: '' }, false)).toEqual({ km: null, notes: '' })
+  })
+})
+
+describe('cardio', () => {
+  it('reads types and their aliases; old records are runs', () => {
+    expect([undefined, '', 'Run', 'Spin', 'cycling', 'swimming', 'Walk / hike', 'Rowing', 'skiing'].map(cardioType))
+      .toEqual(['run', 'run', 'run', 'bike', 'bike', 'swim', 'walk', 'row', 'other'])
+    expect(typeLabel('spin')).toBe('Bike')
+    expect(runName({ planId: null, type: 'bike' })).toBe('Bike')
+  })
+  it('plans keep a type and planned minutes', () => {
+    const r = normalizeRuns({ plan: [{ name: 'Spin', type: 'spin', min: '45' }, { name: 'Easy', km: 6 }] })
+    expect(r.plan).toEqual([
+      { id: 'spin', name: 'Spin', type: 'bike', km: null, min: 45, notes: '' },
+      { id: 'easy', name: 'Easy', type: 'run', km: 6, notes: '' }
+    ])
+    expect(runTarget({ min: 45, km: null }, true)).toEqual({ km: null, min: 32, notes: '' })
+    expect(runTarget({ min: 45, km: null }, false)).toEqual({ km: null, min: 45, notes: '' })
+  })
+  it('a week counts planned sessions and lists unplanned ones as extras', () => {
+    const plan = [{ id: 'easy' }, { id: 'spin' }]
+    const w = runsForWeek([
+      { id: 'a', planId: 'easy', date: '2026-12-28', km: 6, minutes: 35 },
+      { id: 'b', planId: null, type: 'bike', date: '2026-12-30', minutes: 40 },
+      { id: 'c', planId: 'gone', date: '2026-12-29', km: 3 },
+      { id: 'd', planId: null, date: '2026-12-21', km: 9 },
+      { id: 'e', planId: null, date: '2026-12-31', deleted: true }
+    ], '2026-12-30', plan)
+    expect(w.count).toBe(1)
+    expect(w.extra.map(r => r.id)).toEqual(['c', 'b'])
+    expect([w.km, w.minutes]).toEqual([9, 75])
   })
 })
 

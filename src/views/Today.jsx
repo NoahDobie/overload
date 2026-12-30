@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useStore, unitOf, runUnitOf, blockOf, targetFor } from '../store.js'
 import { nextDayIndex, dayNumber } from '../lib/rotation.js'
-import { runsForWeek, programRuns, runTarget, toDist, fromDist, fmtDist, shortDist, shortTime } from '../lib/runs.js'
+import { runsForWeek, programRuns, runTarget, runName, toDist, fromDist, fmtDist, shortDist, shortTime, CARDIO_TYPES, cardioType, typeLabel } from '../lib/runs.js'
 import { normalizeBlock } from '../lib/block.js'
 import { avg7, weeklyChange, sortedWeights } from '../lib/bodyweight.js'
 import { todayISO, fmtDate, fmtNum, live } from '../lib/util.js'
@@ -20,75 +20,120 @@ function BlockBadge({ pos }) {
   )
 }
 
-function RunSheet({ item, target, existing, unit, onClose }) {
+const planText = (t, unit) => [t.km != null && fmtDist(t.km, unit), t.min && `${t.min} min`, t.notes].filter(Boolean).join(' · ')
+
+/**
+ * Log a cardio session, or change/undo a logged one. `item` is the planned session it is for;
+ * without one it's an unplanned extra, so its type and name are asked for here.
+ */
+function CardioSheet({ item, target, existing, unit, onClose }) {
   const logRun = useStore(s => s.logRun)
   const deleteRun = useStore(s => s.deleteRun)
-  const [dist, setDist] = useState(existing ? String(toDist(existing.km, unit) ?? '') : '')
+  const planned = !!item
+  const [type, setType] = useState(cardioType(existing?.type ?? item?.type))
+  const [name, setName] = useState(planned ? item.name : existing?.name && existing.name !== typeLabel(existing.type) ? existing.name : '')
+  const [dist, setDist] = useState(existing?.km != null ? String(toDist(existing.km, unit) ?? '') : '')
   // Time as hours + minutes; stored as total minutes.
   const [hrs, setHrs] = useState(existing?.minutes >= 60 ? String(Math.floor(existing.minutes / 60)) : '')
   const [mins, setMins] = useState(existing?.minutes != null ? String(Math.round(existing.minutes % 60)) : '')
   const digits = v => v.replace(/[^0-9]/g, '')
   const [notes, setNotes] = useState(existing?.notes ?? '')
   const [date, setDate] = useState(existing?.date ?? todayISO())
-  const ok = Number(dist) > 0
+  const minutes = hrs === '' && mins === '' ? null : Number(hrs || 0) * 60 + Number(mins || 0)
+  const ok = Number(dist) > 0 || minutes > 0
   const save = e => {
     e.preventDefault()
     if (!ok) return
-    logRun({ id: existing?.id, planId: item.id, name: item.name, date, km: fromDist(dist, unit), minutes: hrs === '' && mins === '' ? null : Number(hrs || 0) * 60 + Number(mins || 0), notes })
+    logRun({
+      id: existing?.id, planId: planned ? item.id : null, type,
+      name: planned ? item.name : name.trim() || typeLabel(type),
+      date, km: fromDist(dist, unit), minutes, notes
+    })
     onClose()
   }
-  const plan = [target.km != null && fmtDist(target.km, unit), target.notes].filter(Boolean).join(' · ')
+  const plan = target ? planText(target, unit) : ''
   return (
-    <Sheet open onClose={onClose} title={item.name}>
+    <Sheet open onClose={onClose} title={planned ? item.name : existing ? 'Cardio session' : 'Add cardio'}>
       {plan && <p className="muted small">Plan: {plan}</p>}
+      {!planned && <p className="muted small">An extra session this week, on top of your plan.</p>}
       <form className="form-grid" onSubmit={save}>
-        <label>Distance ({unit})<input autoFocus inputMode="decimal" required value={dist} onChange={e => setDist(e.target.value.replace(',', '.'))} placeholder={target.km != null ? `plan ${fmtNum(toDist(target.km, unit))}` : unit} /></label>
-        <div className="fld">Time (optional)
+        {!planned && <>
+          <label>Type
+            <select value={type} onChange={e => setType(e.target.value)}>
+              {CARDIO_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+          </label>
+          <label>Name<input value={name} onChange={e => setName(e.target.value)} placeholder={typeLabel(type)} /></label>
+        </>}
+        <label>Distance ({unit})<input autoFocus={planned} inputMode="decimal" value={dist} onChange={e => setDist(e.target.value.replace(',', '.'))} placeholder={target?.km != null ? `plan ${fmtNum(toDist(target.km, unit))}` : 'optional'} /></label>
+        <div className="fld">Time
           <div className="row time-in">
             <input inputMode="numeric" aria-label="Hours" value={hrs} onChange={e => setHrs(digits(e.target.value))} placeholder="0" /><span>h</span>
-            <input inputMode="numeric" aria-label="Minutes" value={mins} onChange={e => setMins(digits(e.target.value))} placeholder="00" /><span>m</span>
+            <input inputMode="numeric" aria-label="Minutes" value={mins} onChange={e => setMins(digits(e.target.value))} placeholder={target?.min ? String(target.min % 60).padStart(2, '0') : '00'} /><span>m</span>
           </div>
         </div>
         <label className="span2">Date<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
         <label className="span2">Notes<input value={notes} onChange={e => setNotes(e.target.value)} placeholder="optional, e.g. felt easy, hilly" /></label>
+        <p className="small muted span2">Enter a distance, a time or both.</p>
         <div className="row gap span2">
-          {existing && <button type="button" className="btn ghost danger" onClick={() => { deleteRun(existing.id); onClose() }}>Undo</button>}
-          <button className="btn primary grow" disabled={!ok}>{existing ? 'Save' : 'Mark done'}</button>
+          {existing && <button type="button" className="btn ghost danger" onClick={() => { deleteRun(existing.id); onClose() }}>{planned ? 'Undo' : 'Delete'}</button>}
+          <button className="btn primary grow" disabled={!ok}>{existing ? 'Save' : planned ? 'Mark done' : 'Add'}</button>
         </div>
       </form>
     </Sheet>
   )
 }
 
-function RunsCard({ S, pos }) {
-  const [open, setOpen] = useState(null)
+const doneText = (r, unit) => [shortDist(r.km, unit), shortTime(r.minutes)].filter(Boolean).join(' · ') || 'Done'
+
+function CardioCard({ S, pos }) {
+  const [open, setOpen] = useState(null)   // { planId } | { extraId } | { add: true }
   const { enabled, plan } = programRuns(S.program)
-  if (!S.program || !enabled || !plan.length) return null
+  if (!S.program || !enabled) return null
   const factor = normalizeBlock(S.program.block).runDeloadFactor
   const week = runsForWeek(S.runs, todayISO(), plan)
   const unit = runUnitOf(S)
-  const item = plan.find(p => p.id === open)
+  const item = open?.planId && plan.find(p => p.id === open.planId)
+  const extra = open?.extraId && week.extra.find(r => r.id === open.extraId)
+  const total = [week.km ? fmtDist(week.km, unit) : null, !week.km && week.minutes ? shortTime(week.minutes) : null].filter(Boolean)
   return (
     <section className="card">
       <div className="card-h">
-        <h2><Icon name="run" size={18} /> Runs this week</h2>
-        <span className={'count' + (week.count === plan.length ? ' full' : '')}>{week.count}/{plan.length}{week.km ? ` · ${fmtDist(week.km, unit)}` : ''}</span>
+        <h2><Icon name="cardio" size={18} /> Cardio this week</h2>
+        <span className="row gap-s">
+          <span className={'count' + (plan.length && week.count >= plan.length ? ' full' : '')}>
+            {[plan.length ? `${week.count}/${plan.length}` : week.extra.length ? `${week.extra.length} done` : null, total[0]].filter(Boolean).join(' · ')}
+          </span>
+          <button className="iconbtn add-btn" aria-label="Add cardio session" onClick={() => setOpen({ add: true })}><Icon name="plus" size={18} stroke={2.5} /></button>
+        </span>
       </div>
-      <div className="runs">
-        {plan.map(p => {
-          const r = week.done[p.id]
-          const t = runTarget(p, pos.isDeload, factor)
-          return (
-            <button key={p.id} className={'run-pill' + (r ? ' done' : '')} onClick={() => setOpen(p.id)}>
-              <span className="run-check">{r ? <Icon name="check" size={16} stroke={3} /> : null}</span>
-              <span className="run-l">{p.name}</span>
-              <span className="run-s">{r ? [shortDist(r.km, unit), shortTime(r.minutes)].filter(Boolean).join(' · ') || 'Done' : shortDist(t.km, unit)}</span>
+      {(plan.length > 0 || week.extra.length > 0) && (
+        <div className="runs">
+          {plan.map(p => {
+            const r = week.done[p.id]
+            const t = runTarget(p, pos.isDeload, factor)
+            return (
+              <button key={p.id} className={'run-pill' + (r ? ' done' : '')} onClick={() => setOpen({ planId: p.id })}>
+                <span className="run-check">{r ? <Icon name="check" size={16} stroke={3} /> : null}</span>
+                <span className="run-l">{p.name}</span>
+                <span className="run-s">{r ? doneText(r, unit) : shortDist(t.km, unit) || shortTime(t.min)}</span>
+              </button>
+            )
+          })}
+          {week.extra.map(r => (
+            <button key={r.id} className="run-pill done extra" onClick={() => setOpen({ extraId: r.id })}>
+              <span className="run-check"><Icon name="plus" size={14} stroke={3} /></span>
+              <span className="run-l">{runName(r, plan)}</span>
+              <span className="run-s">{doneText(r, unit)}</span>
             </button>
-          )
-        })}
-      </div>
-      {pos.isDeload && <p className="muted small">Deload week: planned distances at {Math.round(factor * 100)}%, keep every run easy.</p>}
-      {item && <RunSheet item={item} target={runTarget(item, pos.isDeload, factor)} existing={week.done[item.id]} unit={unit} onClose={() => setOpen(null)} />}
+          ))}
+        </div>
+      )}
+      {!plan.length && !week.extra.length && <p className="muted small">Nothing planned. Tap + to log a session.</p>}
+      {pos.isDeload && plan.length > 0 && <p className="muted small">Deload week: planned cardio at {Math.round(factor * 100)}%, keep it easy.</p>}
+      {item && <CardioSheet item={item} target={runTarget(item, pos.isDeload, factor)} existing={week.done[item.id]} unit={unit} onClose={() => setOpen(null)} />}
+      {extra && <CardioSheet existing={extra} unit={unit} onClose={() => setOpen(null)} />}
+      {open?.add && <CardioSheet unit={unit} onClose={() => setOpen(null)} />}
     </section>
   )
 }
@@ -235,7 +280,7 @@ export default function Today() {
         </>
       )}
 
-      <RunsCard S={S} pos={pos} />
+      <CardioCard S={S} pos={pos} />
       <RoutinesCard S={S} />
       <WeightCard S={S} />
     </div>

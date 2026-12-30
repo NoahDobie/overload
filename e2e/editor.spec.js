@@ -102,8 +102,8 @@ test('drag to reorder days, exercises and runs', async ({ page }) => {
   await expect(page.locator('.dragging')).toHaveCount(0)
 
   // runs
-  await page.getByLabel(/Weekly runs/).check()
-  const runs = page.locator('.card', { hasText: 'Weekly runs' })
+  await page.getByLabel(/Weekly cardio/).check()
+  const runs = page.locator('.card', { hasText: 'Weekly cardio' })
   await runs.scrollIntoViewIfNeeded()
   const top = (await runs.locator('.ed-ex').first().boundingBox()).y
   await mouseDrag(page, runs.getByRole('button', { name: /Reorder Long/ }), top - 10, 12)

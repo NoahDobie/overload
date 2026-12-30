@@ -57,7 +57,7 @@ test('training settings: runs toggle and deload knobs', async ({ page }) => {
   await freshApp(page, '/settings')
   await upload(page, 'p.json', JSON.stringify({ name: 'P', runs: { enabled: false, plan: [] }, days: [{ id: 'A1', name: 'Push', exercises: [{ name: 'Bench', sets: 4, reps: '5-8', increment: 5, startWeight: 200 }] }] }), 'application/json')
   await page.getByRole('button', { name: 'Import', exact: true }).click()
-  await page.getByLabel(/Weekly runs/).check()
+  await page.getByLabel(/Weekly cardio/).check()
   expect((await state(page)).program.runs).toMatchObject({ enabled: true, plan: [{ name: 'Easy' }] })
   await page.getByRole('button', { name: 'Customize deload' }).click()
   await page.getByRole('button', { name: 'Less Weight %' }).click()
