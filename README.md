@@ -111,22 +111,24 @@ node scripts/make-icons.mjs   # regenerate the PWA icons
 ## Deploy (free): Vercel + Supabase
 
 1. **Supabase** (optional, needed for sync): create a free project. In the SQL Editor, run
-   [`supabase/schema.sql`](supabase/schema.sql). Under Authentication → URL Configuration, set
-   the Site URL to your Vercel URL and add it to Redirect URLs. Copy the Project URL and the
-   anon key from Project Settings → API. Sign-in is by emailed link. On iPhone the link opens in
-   Safari, which doesn't share storage with a home-screen install, so iPhone users sign in from
-   Safari (Android installs share Chrome's storage and work either way).
+   [`supabase/schema.sql`](supabase/schema.sql). Copy the Project URL and the anon key from
+   Project Settings → API. Sign-in is by email and password, typed straight into the app, so it
+   needs no email provider and works in an iPhone home-screen install.
 2. **Vercel**: push this repo to GitHub, then import it at vercel.com/new. Vite is detected
    automatically. Add the environment variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
    and deploy. Every push to `main` redeploys.
 3. On your phone, open the URL, then Share → **Add to Home Screen**.
 
-Accounts are invite-only: the app never creates an account on sign-in, so turn off "Allow new
-users to sign up" in Supabase (Authentication → Sign In / Providers → Email) and add people
-with Authentication → Users → Invite user. Each person gets their own data, which row-level
-security keeps separate, capped at 1 MB per account (`doc_max_1mb` in `supabase/schema.sql`).
-Supabase's built-in email only reaches your project's team members, so inviting others needs
-custom SMTP. Free Supabase projects pause after a week with no
+Accounts are invite-only. The app has no sign-up screen, but the anon key is public, so also
+turn off "Allow new users to sign up" in Supabase (Authentication → Sign In / Providers →
+Email); otherwise anyone could create an account through the API. Set the minimum password
+length to 8 on the same page. Add people with Authentication → Users → Add user → Create new
+user, with a temporary password and **Auto Confirm User** ticked; they can change it in
+Settings. If someone forgets theirs, set a new one in the SQL Editor:
+`update auth.users set encrypted_password = extensions.crypt('new password', extensions.gen_salt('bf')) where email = 'them@example.com';`
+Each person gets
+their own data, which row-level security keeps separate, capped at 1 MB per account
+(`doc_max_1mb` in `supabase/schema.sql`). Free Supabase projects pause after a week with no
 traffic. Regular use keeps yours awake, and a paused project can be resumed from the dashboard.
 
 Without the Supabase variables, the app runs in local-only mode. Use **Export backup** in

@@ -5,8 +5,9 @@
 // security. On open/focus/reconnect: pull, merge with the local copy (lib/merge.js), push
 // the result. After local changes: the same, debounced. Failures retry with backoff.
 //
-// Sign-in is by emailed link. On iPhone the link opens in Safari, which has separate storage
-// from a home-screen install, so sign in where the link opens (Android shares Chrome's).
+// Sign-in is by email and password. Accounts are created by the owner in the Supabase
+// dashboard (sign-ups are off), so no email is ever sent and an iPhone home-screen install,
+// which doesn't share storage with Safari, can sign in directly.
 
 import { createClient } from '@supabase/supabase-js'
 import { mergeDocs, syncedPart } from './merge.js'
@@ -17,13 +18,20 @@ const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
 export const supabase = URL_ && KEY ? createClient(URL_, KEY) : null
 export const syncConfigured = !!supabase
 
-export async function sendMagicLink(email) {
-  // Only existing accounts can sign in; new ones are invited from the Supabase dashboard.
-  const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin, shouldCreateUser: false } })
+export async function signInWithPassword(email, password) {
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
   if (error) {
-    if (error.code === 'otp_disabled' || /signups? not allowed|user not found/i.test(error.message)) {
-      throw new Error('No account for this email. Ask the owner to invite you.')
+    if (error.code === 'invalid_credentials' || /invalid login credentials/i.test(error.message)) {
+      throw new Error('Wrong email or password. No account? Ask the owner to add you.')
     }
+    throw error
+  }
+}
+
+export async function changePassword(password) {
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) {
+    if (error.code === 'same_password') throw new Error('That is already your password.')
     throw error
   }
 }

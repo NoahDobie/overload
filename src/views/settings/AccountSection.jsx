@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { syncConfigured, sendMagicLink, signOut, resetAccount } from '../../lib/sync.js'
+import { syncConfigured, signInWithPassword, changePassword, signOut, resetAccount } from '../../lib/sync.js'
 import { useSync } from '../../syncStatus.js'
 
 export default function AccountSection() {
   const sync = useSync()
   const [email, setEmail] = useState('')
-  const [sent, setSent] = useState(false)
+  const [password, setPassword] = useState('')
+  const [newPassword, setNewPassword] = useState(null)   // null = form closed
+  const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   if (!syncConfigured) {
@@ -16,9 +18,17 @@ export default function AccountSection() {
       </section>
     )
   }
-  const send = async e => {
-    e.preventDefault(); setErr('')
-    try { await sendMagicLink(email); setSent(true) } catch (x) { setErr(x.message) }
+  const signIn = async e => {
+    e.preventDefault(); setErr(''); setBusy(true)
+    try { await signInWithPassword(email, password); setPassword('') }
+    catch (x) { setErr(x.message) }
+    finally { setBusy(false) }
+  }
+  const savePassword = async e => {
+    e.preventDefault(); setErr(''); setMsg(''); setBusy(true)
+    try { await changePassword(newPassword); setNewPassword(null); setMsg('Password changed.') }
+    catch (x) { setErr(x.message) }
+    finally { setBusy(false) }
   }
   const out = async () => {
     setBusy(true)
@@ -46,16 +56,25 @@ export default function AccountSection() {
       {sync.user ? <>
         <p className="small">Signed in as <b>{sync.user.email}</b></p>
         <p className="small muted">{statusText}</p>
+        {newPassword === null
+          ? <button className="link small" onClick={() => { setNewPassword(''); setMsg(''); setErr('') }}>Change password</button>
+          : (
+            <form className="row gap" onSubmit={savePassword}>
+              <input className="grow" type="password" required minLength={8} autoComplete="new-password" placeholder="New password (8+ characters)" value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+              <button className="btn primary" disabled={busy}>Save</button>
+              <button type="button" className="btn ghost" onClick={() => setNewPassword(null)}>Cancel</button>
+            </form>
+          )}
+        {msg && <p className="small muted">{msg}</p>}
         <button className="btn ghost" onClick={out} disabled={busy}>Sign out</button>
         <p className="small muted">Signing out removes your data from this device. It stays in your account.</p>
         <button className="btn ghost danger" onClick={reset} disabled={busy}>Erase everything in my account</button>
-      </> : sent ? <>
-        <p className="small">Check <b>{email}</b> for a sign-in link. Open it on this device.</p>
-        <button className="link small" onClick={() => { setSent(false); setErr('') }}>Use a different email</button>
       </> : (
-        <form className="row gap" onSubmit={send}>
-          <input className="grow" type="email" required placeholder="you@email.com" value={email} onChange={e => setEmail(e.target.value)} />
-          <button className="btn primary">Send link</button>
+        <form className="auth-form" onSubmit={signIn}>
+          <input type="email" required autoComplete="username" placeholder="you@email.com" value={email} onChange={e => setEmail(e.target.value)} />
+          <input type="password" required autoComplete="current-password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} />
+          <button className="btn primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          <p className="small muted">Accounts are invite-only. Ask the owner for one.</p>
         </form>
       )}
       {err && <p className="small err-t">{err}</p>}

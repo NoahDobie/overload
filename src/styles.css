@@ -87,6 +87,8 @@ h2 { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap:
 .row { display: flex; align-items: center; }
 .row.gap { gap: 10px; }
 .row.end { justify-content: flex-end; }
+.auth-form { display: grid; gap: 10px; }
+.auth-form p { margin: 0; }
 .link { color: var(--acc); font-weight: 600; display: inline-flex; align-items: center; gap: 2px; }
 
 .badge {

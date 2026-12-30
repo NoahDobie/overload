@@ -1,24 +1,36 @@
 import { test, expect } from '@playwright/test'
-import { freshApp, buildFrom, state, fakeAccount, mockSupabase, signIn, refocus, magicLink } from './helpers.js'
+import { freshApp, buildFrom, state, fakeAccount, mockSupabase, signIn, refocus } from './helpers.js'
 
-test('sign in by link; unknown emails are turned away', async ({ page, context }) => {
+test('sign in with a password; wrong passwords and unknown emails are turned away', async ({ page, context }) => {
   const acct = fakeAccount()
   await mockSupabase(context, acct)
   await buildFrom(page, 'Upper / Lower')
-  await page.getByPlaceholder('you@email.com').fill('stranger@example.com')
-  await page.getByRole('button', { name: 'Send link' }).click()
-  await expect(page.getByText('No account for this email. Ask the owner to invite you.')).toBeVisible()
-  expect(acct.lastOtp.create_user).toBe(false)
+  const email = page.getByPlaceholder('you@email.com'), pass = page.getByPlaceholder('Password')
+  const wrong = page.getByText('Wrong email or password. No account? Ask the owner to add you.')
 
-  await page.getByPlaceholder('you@email.com').fill('me@example.com')
-  await page.getByRole('button', { name: 'Send link' }).click()
-  await expect(page.getByText('Check me@example.com for a sign-in link. Open it on this device.')).toBeVisible()
-  await expect(page.getByPlaceholder('Code')).toHaveCount(0)
-  await page.goto(magicLink(acct))
-  await page.goto('/settings')
+  await email.fill('stranger@example.com'); await pass.fill(acct.password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(wrong).toBeVisible()
+
+  await email.fill('me@example.com'); await pass.fill('nope')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(wrong).toBeVisible()
+
+  await pass.fill(acct.password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
   await page.getByText(/^Synced /).waitFor()
   await expect(page.getByText('Signed in as')).toContainText('me@example.com')
   expect(acct.doc.program.name).toBe('Upper / Lower')
+
+  // change password: same one is refused, a new one is saved
+  await page.getByRole('button', { name: 'Change password' }).click()
+  await page.getByPlaceholder(/New password/).fill('correct horse')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('That is already your password.')).toBeVisible()
+  await page.getByPlaceholder(/New password/).fill('battery staple')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Password changed.')).toBeVisible()
+  expect(acct.password).toBe('battery staple')
 })
 
 test('offline changes save locally and sync on reconnect; sign-out guards unsynced data', async ({ page, context }) => {

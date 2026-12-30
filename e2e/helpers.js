@@ -73,25 +73,35 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url')
 /**
  * A fake Supabase account. Pass the same account to several browser contexts to act as
  * several signed-in devices. account.doc is the server copy; account.pushes counts uploads.
- * account.knownEmails decides which emails may sign in; signIn() follows the emailed link.
+ * account.password is the one password the fake server accepts; account.lastLogin is the last
+ * sign-in attempt.
  */
 export function fakeAccount(email = 'me@example.com') {
   const user = { id: '33333333-3333-3333-3333-333333333333', email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() }
   const exp = Math.floor(Date.now() / 1000) + 3600
   const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, email, role: 'authenticated', aud: 'authenticated', exp })}.sig`
-  return { user, jwt, exp, doc: null, pushes: 0, knownEmails: new Set([email]), lastOtp: null }
+  return { user, jwt, exp, doc: null, pushes: 0, password: 'correct horse', lastLogin: null }
 }
 
 export async function mockSupabase(context, account) {
   await context.route(/e2e\.supabase\.co\//, async route => {
     const req = route.request(), url = new URL(req.url())
     const json = (status, body) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
-    if (url.pathname.endsWith('/auth/v1/otp')) {
-      account.lastOtp = req.postDataJSON()
-      if (!account.knownEmails.has(account.lastOtp.email)) return json(422, { code: 422, error_code: 'otp_disabled', msg: 'Signups not allowed for otp' })
-      return json(200, {})
+    if (url.pathname.endsWith('/auth/v1/token') && url.searchParams.get('grant_type') === 'password') {
+      const { email, password } = account.lastLogin = req.postDataJSON()
+      if (email !== account.user.email || password !== account.password) {
+        return json(400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' })
+      }
+      return json(200, { access_token: account.jwt, token_type: 'bearer', expires_in: 3600, expires_at: account.exp, refresh_token: 'r', user: account.user })
     }
-    if (url.pathname.endsWith('/auth/v1/user')) return json(200, account.user)
+    if (url.pathname.endsWith('/auth/v1/user')) {
+      if (req.method() === 'PUT') {
+        const { password } = req.postDataJSON()
+        if (password === account.password) return json(422, { code: 422, error_code: 'same_password', msg: 'New password should be different from the old password.' })
+        account.password = password
+      }
+      return json(200, account.user)
+    }
     if (url.pathname.endsWith('/auth/v1/logout')) return route.fulfill({ status: 204 })
     if (url.pathname.endsWith('/rest/v1/user_state')) {
       if (req.method() === 'GET') return json(200, account.doc ? [{ doc: account.doc }] : [])
@@ -107,18 +117,12 @@ export async function mockSupabase(context, account) {
   })
 }
 
-/** The link in the sign-in email: back to the app with the session in the URL hash. */
-export const magicLink = account =>
-  `/#access_token=${account.jwt}&expires_at=${account.exp}&expires_in=3600&refresh_token=r&token_type=bearer&type=magiclink`
-
-/** Request a link through Settings, then open it, as tapping it in the email does. */
+/** Sign in with email and password through Settings, then wait for the first sync. */
 export async function signIn(page, account) {
   await page.goto('/settings')
   await page.getByPlaceholder('you@email.com').fill(account.user.email)
-  await page.getByRole('button', { name: 'Send link' }).click()
-  await page.getByText(/for a sign-in link/).waitFor()
-  await page.goto(magicLink(account))
-  await page.goto('/settings')
+  await page.getByPlaceholder('Password').fill(account.password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
   await page.getByText(/^Synced /).waitFor()
 }
 
