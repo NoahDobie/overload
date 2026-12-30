@@ -46,6 +46,8 @@ export default function History() {
   const runs = live(S.runs).sort(byDate).reverse()
   const { plan } = programRuns(S.program)
   const deleteRun = S.deleteRun
+  const routineLogs = live(S.routineLogs).sort(byDate).reverse()
+  const showRoutines = routineLogs.length > 0 || live(S.routines).length > 0
 
   const exercises = new Map()
   for (const s of sessions) for (const e of s.entries) if (!exercises.has(exKey(e.name))) exercises.set(exKey(e.name), e.name)
@@ -54,10 +56,10 @@ export default function History() {
     <div className="page">
       <header className="top"><h1>History</h1></header>
       <section className="card">
-        <Heatmap sessions={S.sessions} runs={S.runs} block={S.program?.block} blockStart={S.settings?.blockStart} />
+        <Heatmap sessions={S.sessions} runs={S.runs} routineLogs={S.routineLogs} block={S.program?.block} blockStart={S.settings?.blockStart} />
       </section>
 
-      <Segmented value={tab} onChange={setTab} options={[{ value: 'lifts', label: 'Sessions' }, { value: 'ex', label: 'Exercises' }, { value: 'runs', label: 'Runs' }]} />
+      <Segmented value={tab} onChange={setTab} options={[{ value: 'lifts', label: 'Sessions' }, { value: 'ex', label: 'Exercises' }, { value: 'runs', label: 'Runs' }, ...(showRoutines ? [{ value: 'routines', label: 'Routines' }] : [])]} />
 
       {tab === 'lifts' && (sessions.length
         ? <ul className="list card">{sessions.map(s => <SessionRow key={s.id} s={s} dayName={sessionName(S, s)} unit={unit} />)}</ul>
@@ -80,6 +82,18 @@ export default function History() {
           </li>
         ))}</ul>
         : <p className="empty">No runs logged yet.</p>)}
+
+      {tab === 'routines' && (routineLogs.length
+        ? <ul className="list card">{routineLogs.map(l => (
+          <li key={l.id} className="lrow">
+            <div className="lrow-h">
+              <span><b>{live(S.routines).find(r => r.id === l.routineId)?.name || l.name}</b>{l.quick && <span className="badge sm">Quick</span>}<br />
+                <span className="muted small">{fmtDate(l.date, true)}{l.stepsTotal && l.stepsDone < l.stepsTotal ? ` · ${l.stepsDone} of ${l.stepsTotal} exercises` : ''}{l.minutes ? ` · ${l.minutes} min` : ''}</span></span>
+              <button className="iconbtn" aria-label="Delete routine log" onClick={() => { if (confirm('Delete this entry?')) S.deleteRoutineLog(l.id) }}><Icon name="trash" size={16} /></button>
+            </div>
+          </li>
+        ))}</ul>
+        : <p className="empty">No routines logged yet.</p>)}
     </div>
   )
 }

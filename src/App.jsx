@@ -13,6 +13,8 @@ import Body from './views/Body.jsx'
 import Settings from './views/Settings.jsx'
 import ProgramEditor from './views/ProgramEditor.jsx'
 import SessionEditor from './views/SessionEditor.jsx'
+import RoutinePlayer from './views/RoutinePlayer.jsx'
+import RoutineEditor from './views/RoutineEditor.jsx'
 
 const TABS = [
   { to: '/', icon: 'today', label: 'Today' },
@@ -23,7 +25,7 @@ const TABS = [
 
 function TabBar() {
   const { pathname } = useLocation()
-  if (pathname === '/workout' || pathname === '/program' || pathname.startsWith('/session/')) return null
+  if (pathname === '/workout' || pathname === '/program' || pathname.startsWith('/session/') || pathname.startsWith('/routine/')) return null
   return (
     <nav className="tabbar">
       {TABS.map(t => (
@@ -100,6 +102,8 @@ export default function App() {
           <Route path="/settings" element={<Settings />} />
           <Route path="/program" element={<ProgramEditor />} />
           <Route path="/session/:id" element={<SessionEditor />} />
+          <Route path="/routine/:id" element={<RoutinePlayer />} />
+          <Route path="/routine/:id/edit" element={<RoutineEditor />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

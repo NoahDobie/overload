@@ -10,6 +10,10 @@ with planned deload weeks. It's a slimmed-down derivative of [openGym](https://g
 - **Runs** (optional, on/off in Settings → Training or Edit program): up to 7 named runs a week, each with an optional
   planned distance in km and notes. Marking one done asks for the distance you actually ran, plus
   optional minutes and notes. The checklist resets every Monday.
+- **Routines** (optional): stretching, mobility or prehab you follow along with. Each routine has
+  a weekly target (e.g. 5× a week) and shows on Today with this week's days, "3/5 this week" and a
+  streak of weeks you hit it. Tap the circle to tick it off, or ▶ to follow it with the guided timer.
+  See [Routines](#routines).
 - **Workout**: set rows come prefilled with the target. Tap ✓ as you go and adjust with the ± buttons.
   **Skip today** sets an exercise aside (it isn't saved, and its next target is unchanged), and
   **Add exercise** adds one for this session only: it keeps its own progression by name, and the
@@ -64,6 +68,32 @@ imported, and you get a list of the errors by row number.
 
 Re-importing a program keeps your history. Exercises are matched by name, so their progression
 carries on.
+
+## Routines
+
+Settings → **Routines** → **New routine** opens a blank routine to fill in. Each step is a **timed hold** or **reps**, with sets, "each side", an optional "shown as"
+text (e.g. `45–60 s / side`; the timer uses the seconds), a how-to cue and an area tag. Steps marked
+**In the quick version** make up a short version for busy days. A routine can run several
+**rounds** as a circuit.
+
+The guided timer counts a get-ready lead-in before each exercise (5 s between sides and sets), then the
+hold, with beeps on the last 3 seconds, vibration (Android) and spoken exercise names (the speaker
+button mutes them). Rep steps wait for **Done**. Pause, +15 s, back and skip are always there, and the
+screen stays on. Finishing logs the routine for today. Stopping part-way can log what you did
+("4 of 11 exercises"), and **Already did it? Mark done** logs it without the timer.
+
+Routines can also be pasted as JSON (Settings → Routines → **Paste JSON**), one or a list, in this
+format:
+
+```json
+{ "name": "Mobility", "perWeek": 5, "rounds": 1, "prep": 10,
+  "steps": [{ "name": "Couch stretch", "kind": "hold", "seconds": 45, "sides": 2,
+              "dose": "45–60 s / side", "tag": "hip flexors", "cue": "Squeeze the glute", "quick": true }],
+  "tips": ["Breathe slowly"] }
+```
+
+Logged routines appear in History (a dot on the heatmap and a **Routines** tab), and sync with the
+rest of your data as `routines` and `routineLogs` in the account document.
 
 ## Develop
 

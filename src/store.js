@@ -71,6 +71,8 @@ export const useStore = create(persist((set, get) => ({
   sessions: [],
   runs: [],
   bodyweight: [],
+  routines: [],
+  routineLogs: [],
   settings: { unit: 'lb', blockStart: null, updatedAt: 0 },
   active: null,
   programClearedAt: 0,   // when the program was cleared (synced as a tombstone)
@@ -269,6 +271,28 @@ export const useStore = create(persist((set, get) => ({
 
   deleteWeight(id) { set({ bodyweight: get().bodyweight.map(e => (e.id === id ? { id, deleted: true, updatedAt: now() } : e)) }) },
 
+  /** Add or replace a routine (matched by id). */
+  saveRoutine(routine) {
+    const list = get().routines
+    const rec = touch(routine)
+    set({ routines: list.some(r => r.id === rec.id) ? list.map(r => (r.id === rec.id ? rec : r)) : [...list, rec] })
+  },
+
+  /** Delete a routine; its logs stay in History under the name they were saved with. */
+  deleteRoutine(id) { set({ routines: get().routines.map(r => (r.id === id ? { id, deleted: true, updatedAt: now() } : r)) }) },
+
+  /** Record a routine done: { routineId, name, date?, quick?, stepsDone?, stepsTotal?, minutes? }. */
+  logRoutine(log) {
+    const rec = touch({
+      id: uid(), routineId: log.routineId, name: log.name, date: log.date || todayISO(), quick: !!log.quick,
+      stepsDone: log.stepsDone ?? null, stepsTotal: log.stepsTotal ?? null, minutes: log.minutes ?? null
+    })
+    set({ routineLogs: [...get().routineLogs, rec] })
+    return rec
+  },
+
+  deleteRoutineLog(id) { set({ routineLogs: get().routineLogs.map(l => (l.id === id ? { id, deleted: true, updatedAt: now() } : l)) }) },
+
   /** Record a location on past workouts of these days that have none: { dayId: location }. */
   tagSessionLocations(byDay) {
     set({ sessions: get().sessions.map(s => (s.deleted || s.location || !byDay[s.dayId] ? s : touch({ ...s, location: byDay[s.dayId] }))) })
@@ -294,6 +318,8 @@ export const useStore = create(persist((set, get) => ({
       sessions: doc.sessions || [],
       runs: doc.runs || [],
       bodyweight: doc.bodyweight || [],
+      routines: doc.routines || [],
+      routineLogs: doc.routineLogs || [],
       settings: doc.settings || get().settings
     })
   },
@@ -322,5 +348,5 @@ export const useStore = create(persist((set, get) => ({
   /** Remove the program; logged workouts, runs and bodyweight stay. */
   clearProgram() { set({ program: null, programClearedAt: now(), active: null }) },
 
-  resetAll() { set({ program: null, sessions: [], runs: [], bodyweight: [], settings: { unit: 'lb', blockStart: null, updatedAt: now() }, active: null }) }
+  resetAll() { set({ program: null, sessions: [], runs: [], bodyweight: [], routines: [], routineLogs: [], settings: { unit: 'lb', blockStart: null, updatedAt: now() }, active: null }) }
 }), { name: 'overload_v1', version: 1 }))

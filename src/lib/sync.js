@@ -122,7 +122,7 @@ export function startSync(useStore, onStatus) {
     while (inflight) await inflight
     const resetAt = Date.now()
     const blank = {
-      sessions: [], runs: [], bodyweight: [],
+      sessions: [], runs: [], bodyweight: [], routines: [], routineLogs: [],
       program: { deleted: true, updatedAt: resetAt },
       settings: { unit: 'lb', blockStart: null, updatedAt: resetAt },
       resetAt

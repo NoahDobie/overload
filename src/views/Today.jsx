@@ -5,7 +5,8 @@ import { nextDayIndex, dayNumber } from '../lib/rotation.js'
 import { runsForWeek, programRuns, runTarget, toDist, fromDist, fmtDist, shortDist, shortTime } from '../lib/runs.js'
 import { normalizeBlock } from '../lib/block.js'
 import { avg7, weeklyChange, sortedWeights } from '../lib/bodyweight.js'
-import { todayISO, fmtDate, fmtNum } from '../lib/util.js'
+import { todayISO, fmtDate, fmtNum, live } from '../lib/util.js'
+import { WeekDots, ProgressLine, routineProgress } from '../components/RoutineWeek.jsx'
 import { Icon, Sheet } from '../components/ui.jsx'
 
 export const fmtReps = reps => (reps.every(r => r === reps[0]) ? `${reps.length}×${reps[0]}` : reps.join('/'))
@@ -88,6 +89,44 @@ function RunsCard({ S, pos }) {
       </div>
       {pos.isDeload && <p className="muted small">Deload week: planned distances at {Math.round(factor * 100)}%, keep every run easy.</p>}
       {item && <RunSheet item={item} target={runTarget(item, pos.isDeload, factor)} existing={week.done[item.id]} unit={unit} onClose={() => setOpen(null)} />}
+    </section>
+  )
+}
+
+// Routines: tick one off for today, or open it to follow along with the timer.
+function RoutinesCard({ S }) {
+  const nav = useNavigate()
+  const logRoutine = useStore(s => s.logRoutine)
+  const deleteRoutineLog = useStore(s => s.deleteRoutineLog)
+  const routines = live(S.routines)
+  if (!routines.length) return null
+  const today = todayISO()
+  const toggle = (r, p) => {
+    if (!p.doneToday) return logRoutine({ routineId: r.id, name: r.name })
+    if (!confirm(`Untick ${r.name} for today?`)) return
+    live(S.routineLogs).filter(l => l.routineId === r.id && l.date === today).forEach(l => deleteRoutineLog(l.id))
+  }
+  return (
+    <section className="card">
+      <div className="card-h"><h2><Icon name="stretch" size={18} /> Routines</h2></div>
+      <ul className="rt-list">
+        {routines.map(r => {
+          const p = routineProgress(S.routineLogs, r, today)
+          return (
+            <li key={r.id} className={'rt-row' + (p.doneToday ? ' done' : '')}>
+              <button className="rt-check" aria-label={p.doneToday ? `Untick ${r.name}` : `Mark ${r.name} done today`} aria-pressed={p.doneToday} onClick={() => toggle(r, p)}>
+                {p.doneToday && <Icon name="check" size={18} stroke={3} />}
+              </button>
+              <button className="rt-main" onClick={() => nav(`/routine/${r.id}`)}>
+                <b>{r.name}</b>
+                <WeekDots days={p.days} />
+                <ProgressLine p={p} perWeek={r.perWeek} />
+              </button>
+              <button className="iconbtn rt-play" aria-label={`Start ${r.name}`} onClick={() => nav(`/routine/${r.id}`)}><Icon name="play" /></button>
+            </li>
+          )
+        })}
+      </ul>
     </section>
   )
 }
@@ -197,6 +236,7 @@ export default function Today() {
       )}
 
       <RunsCard S={S} pos={pos} />
+      <RoutinesCard S={S} />
       <WeightCard S={S} />
     </div>
   )

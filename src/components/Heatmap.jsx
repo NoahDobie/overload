@@ -4,12 +4,13 @@ import { blockPosition } from '../lib/block.js'
 
 // GitHub-style activity grid, simplified from openGym's components/Heatmap.jsx: each day is
 // lifted, ran, or both, and deload weeks are marked under their column.
-export default function Heatmap({ sessions, runs, block, blockStart, weeks = 26 }) {
+export default function Heatmap({ sessions, runs, routineLogs, block, blockStart, weeks = 26 }) {
   const wrapRef = useRef(null)
   useEffect(() => { if (wrapRef.current) wrapRef.current.scrollLeft = wrapRef.current.scrollWidth }, [])
 
   const lift = new Set(live(sessions).map(s => s.date))
   const ran = new Set(live(runs).map(r => r.date))
+  const mob = new Set(live(routineLogs).map(r => r.date))
 
   const today = new Date(); today.setHours(12, 0, 0, 0)
   const monday = new Date(today); monday.setDate(today.getDate() - (today.getDay() + 6) % 7)
@@ -27,9 +28,9 @@ export default function Heatmap({ sessions, runs, block, blockStart, weeks = 26 
     for (let d = 0; d < 7; d++) {
       const day = new Date(colStart); day.setDate(colStart.getDate() + d)
       const key = isoOf(day)
-      const l = lift.has(key), r = ran.has(key)
-      const cls = 'hm-c' + (l && r ? ' both' : l ? ' lift' : r ? ' run' : '') + (key === todayISO() ? ' today' : '') + (day > today ? ' future' : '')
-      cells.push(<div key={d} className={cls} title={key + (l ? ' · lifted' : '') + (r ? ' · ran' : '')} />)
+      const l = lift.has(key), r = ran.has(key), m = mob.has(key)
+      const cls = 'hm-c' + (l && r ? ' both' : l ? ' lift' : r ? ' run' : '') + (m ? ' mob' : '') + (key === todayISO() ? ' today' : '') + (day > today ? ' future' : '')
+      cells.push(<div key={d} className={cls} title={key + (l ? ' · lifted' : '') + (r ? ' · ran' : '') + (m ? ' · routine' : '')} />)
     }
     cols.push(<div key={wk} className={'hm-col' + (deload ? ' deload' : '')}>{cells}</div>)
   }
@@ -46,6 +47,7 @@ export default function Heatmap({ sessions, runs, block, blockStart, weeks = 26 
       <span><i className="hm-c lift" /> Lift</span>
       <span><i className="hm-c run" /> Run</span>
       <span><i className="hm-c both" /> Both</span>
+      {mob.size > 0 && <span><i className="hm-c mob" /> Routine</span>}
       {block?.enabled !== false && <span><i className="hm-dl" /> Deload week</span>}
     </div>
   </>

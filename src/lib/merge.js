@@ -6,15 +6,15 @@
 // resetAt marks an account reset: anything older than it is dropped from every copy, so a
 // device that was offline during the reset can't bring the old data back.
 
-export const COLLECTIONS = ['sessions', 'runs', 'bodyweight']
+export const COLLECTIONS = ['sessions', 'runs', 'bodyweight', 'routines', 'routineLogs']
 export const OBJECTS = ['program', 'settings']
 
 const newer = (a, b) => ((b?.updatedAt || 0) > (a?.updatedAt || 0) ? b : a)
 
-export function mergeCollection(a = [], b = []) {
+export function mergeCollection(a, b) {
   const map = new Map()
-  for (const x of a) map.set(x.id, x)
-  for (const x of b) map.set(x.id, map.has(x.id) ? newer(map.get(x.id), x) : x)
+  for (const x of a || []) map.set(x.id, x)
+  for (const x of b || []) map.set(x.id, map.has(x.id) ? newer(map.get(x.id), x) : x)
   return [...map.values()]
 }
 
